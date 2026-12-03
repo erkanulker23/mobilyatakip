@@ -68,4 +68,41 @@ class Purchase extends BaseModel
     {
         return $this->hasMany(PurchaseItem::class, 'purchaseId');
     }
+
+    /**
+     * Liste / yazdırma açıklaması: not yoksa kalem ürün adları.
+     */
+    public function displayDescription(): string
+    {
+        $notes = trim((string) ($this->notes ?? ''));
+        if ($notes !== '') {
+            return $notes;
+        }
+
+        if ($this->relationLoaded('items')) {
+            $names = $this->items
+                ->map(fn ($item) => trim((string) ($item->product?->name ?? '')))
+                ->filter()
+                ->unique()
+                ->values();
+
+            return $names->implode(', ');
+        }
+
+        return '';
+    }
+
+    /** «Mal Alındı» ile açılan kalemsiz borç kaydı. */
+    public function isQuickGoodsReceived(): bool
+    {
+        if ($this->warehouseId !== null) {
+            return false;
+        }
+
+        if ($this->relationLoaded('items')) {
+            return $this->items->isEmpty();
+        }
+
+        return ! $this->items()->exists();
+    }
 }

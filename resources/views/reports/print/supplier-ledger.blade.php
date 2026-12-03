@@ -17,7 +17,7 @@
                     <td class="table-td">{{ $r->supplier->name }}</td>
                     <td class="table-td text-right">{{ number_format($r->borc, 0, ',', '.') }} ₺</td>
                     <td class="table-td text-right">{{ number_format($r->alacak, 0, ',', '.') }} ₺</td>
-                    <td class="table-td text-right font-medium">{{ number_format($r->bakiye, 0, ',', '.') }} ₺</td>
+                    <td class="table-td text-right font-medium {{ $r->bakiye < 0 ? 'text-red-600' : ($r->bakiye > 0 ? 'text-green-600' : '') }}">{{ number_format($r->bakiye, 0, ',', '.') }} ₺</td>
                 </tr>
                 @endforeach
             </tbody>

@@ -40,7 +40,7 @@
                 <td class="px-6 py-4 font-medium text-neutral-900">{{ $r->supplier->name }}</td>
                 <td class="px-6 py-4 text-right text-neutral-700">{{ number_format($r->borc, 0, ',', '.') }} ₺</td>
                 <td class="px-6 py-4 text-right text-neutral-700">{{ number_format($r->alacak, 0, ',', '.') }} ₺</td>
-                <td class="px-6 py-4 text-right font-medium {{ $r->bakiye > 0 ? 'text-red-600' : ($r->bakiye < 0 ? 'text-green-600' : 'text-slate-600') }}">{{ number_format($r->bakiye, 0, ',', '.') }} ₺</td>
+                <td class="px-6 py-4 text-right font-medium tabular-nums {{ $r->bakiye < 0 ? 'text-red-600' : ($r->bakiye > 0 ? 'text-green-600' : 'text-slate-600') }}">{{ number_format($r->bakiye, 0, ',', '.') }} ₺</td>
                 <td class="px-6 py-4 flex gap-2">
                     <a href="{{ route('reports.supplier-ledger-detail', $r->supplier) }}" class="text-primary-600 hover:underline text-sm">Ekstre</a>
                     <a href="{{ route('suppliers.show', $r->supplier) }}" class="text-slate-600 hover:underline text-sm">Detay</a>

@@ -43,8 +43,8 @@
             </div>
             <div>
                 <p class="text-xs font-medium text-neutral-500 dark:text-slate-400 uppercase tracking-wider">Bakiye</p>
-                <p class="text-lg font-semibold mt-0.5 {{ $supplierBalance->bakiye > 0 ? 'text-red-600 dark:text-red-400' : ($supplierBalance->bakiye < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white') }}">{{ number_format($supplierBalance->bakiye, 0, ',', '.') }} ₺</p>
-                @if($supplierBalance->bakiye != 0)<p class="text-xs text-neutral-500 dark:text-slate-400">{{ $supplierBalance->bakiye > 0 ? 'Tedarikçiye borç' : 'Tedarikçiden alacak' }}</p>@endif
+                <p class="text-lg font-semibold mt-0.5 tabular-nums {{ $supplierBalance->bakiye < 0 ? 'text-red-600 dark:text-red-400' : ($supplierBalance->bakiye > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white') }}">{{ number_format($supplierBalance->bakiye, 0, ',', '.') }} ₺</p>
+                @if($supplierBalance->bakiye != 0)<p class="text-xs text-neutral-500 dark:text-slate-400">{{ $supplierBalance->bakiye < 0 ? 'Tedarikçiye borç' : 'Tedarikçiden alacak' }}</p>@endif
             </div>
         </div>
         @endif
@@ -60,6 +60,23 @@
                 </option>
                 @endforeach
             </select>
+        </div>
+        <div>
+            <label class="form-label">Bağlı satışlar (opsiyonel)</label>
+            <p class="text-xs text-neutral-500 mb-1">Bu ödemenin hangi satış / siparişlerle ilgili olduğunu işaretleyin. Birden fazla seçebilirsiniz.</p>
+            @php
+                $selectedSaleIds = old('saleIds', $preselectedSaleIds ?? []);
+                if (! is_array($selectedSaleIds)) { $selectedSaleIds = array_filter([(string) $selectedSaleIds]); }
+            @endphp
+            <select name="saleIds[]" id="supplierPaymentSaleIds" multiple class="form-select" placeholder="Satış ara veya seçin...">
+                @foreach($sales ?? [] as $sale)
+                <option value="{{ $sale->id }}" @selected(in_array($sale->id, $selectedSaleIds, true))>
+                    {{ $sale->saleNumber }} — {{ $sale->customer?->name ?? 'Müşteri' }} ({{ number_format((float) $sale->grandTotal, 0, ',', '.') }} ₺)
+                </option>
+                @endforeach
+            </select>
+            @error('saleIds')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
+            @error('saleIds.*')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
@@ -133,6 +150,15 @@ function initSupplierSelect() {
             }
         }
     });
+    const saleSel = document.getElementById('supplierPaymentSaleIds');
+    if (saleSel && !saleSel.tomselect) {
+        new TomSelect(saleSel, {
+            plugins: ['remove_button'],
+            maxOptions: 200,
+            placeholder: 'Satış ara veya seçin...',
+            searchField: ['text'],
+        });
+    }
 }
 </script>
 @endsection

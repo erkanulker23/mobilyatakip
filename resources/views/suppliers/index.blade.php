@@ -91,9 +91,9 @@
                     @php
                         $borc = $borcBySupplier[$s->id] ?? 0;
                         $alacak = $alacakBySupplier[$s->id] ?? 0;
-                        $bakiye = $borc - $alacak;
+                        $bakiye = $alacak - $borc; // − borç (kırmızı), + alacak
                     @endphp
-                    <td class="table-td text-right font-medium {{ $bakiye > 0 ? 'text-red-600 dark:text-red-400' : ($bakiye < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500') }}">{{ number_format($bakiye, 0, ',', '.') }} ₺</td>
+                    <td class="table-td text-right font-medium tabular-nums {{ $bakiye < 0 ? 'text-red-600 dark:text-red-400' : ($bakiye > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500') }}">{{ number_format($bakiye, 0, ',', '.') }} ₺</td>
                     <td class="table-td">
                         <div class="flex items-center justify-end gap-1">
                             <a href="{{ route('suppliers.show', $s) }}" aria-label="Görüntüle" title="Görüntüle" class="action-btn-view p-2 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors">

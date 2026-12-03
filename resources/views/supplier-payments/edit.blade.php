@@ -1,5 +1,9 @@
 @extends('layouts.app')
 @section('title', 'Tedarikçi Ödemesi Düzenle')
+@push('head')
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+@endpush
 @section('content')
 <div class="mb-6">
     <div class="flex items-center gap-2 text-neutral-500 text-sm mb-1">
@@ -36,6 +40,20 @@
             </select>
         </div>
         @endif
+        <div>
+            <label class="form-label">Bağlı satışlar (opsiyonel)</label>
+            @php
+                $selectedSaleIds = old('saleIds', $supplierPayment->sales->pluck('id')->all());
+                if (! is_array($selectedSaleIds)) { $selectedSaleIds = array_filter([(string) $selectedSaleIds]); }
+            @endphp
+            <select name="saleIds[]" id="supplierPaymentSaleIds" multiple class="form-select" placeholder="Satış ara veya seçin...">
+                @foreach($sales ?? [] as $sale)
+                <option value="{{ $sale->id }}" @selected(in_array($sale->id, $selectedSaleIds, true))>
+                    {{ $sale->saleNumber }} — {{ $sale->customer?->name ?? 'Müşteri' }} ({{ number_format((float) $sale->grandTotal, 0, ',', '.') }} ₺)
+                </option>
+                @endforeach
+            </select>
+        </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
                 <label class="form-label">Tutar (₺) *</label>
@@ -82,4 +100,21 @@
         </div>
     </form>
 </div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    function initSaleSelect() {
+        const saleSel = document.getElementById('supplierPaymentSaleIds');
+        if (!saleSel || typeof TomSelect === 'undefined' || saleSel.tomselect) return;
+        new TomSelect(saleSel, { plugins: ['remove_button'], maxOptions: 200, placeholder: 'Satış ara veya seçin...', searchField: ['text'] });
+    }
+    if (typeof TomSelect === 'undefined') {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js';
+        s.onload = initSaleSelect;
+        document.head.appendChild(s);
+    } else {
+        initSaleSelect();
+    }
+});
+</script>
 @endsection

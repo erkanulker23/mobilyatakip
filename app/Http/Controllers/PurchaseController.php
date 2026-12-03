@@ -172,10 +172,16 @@ class PurchaseController extends Controller
     public function edit(Purchase $purchase)
     {
         $purchase->load(['supplier', 'warehouse', 'items.product']);
+        if ($purchase->isQuickGoodsReceived()) {
+            $suppliers = Supplier::orderBy('name')->get();
+
+            return view('purchases.edit-goods', compact('purchase', 'suppliers'));
+        }
         $suppliers = Supplier::orderBy('name')->get();
         $products = Product::orderBy('name')->get();
         $warehouses = Warehouse::orderBy('name')->get();
         $shippingCompanies = \App\Models\ShippingCompany::where('isActive', true)->orderBy('name')->get();
+
         return view('purchases.edit', compact('purchase', 'suppliers', 'products', 'warehouses', 'shippingCompanies'));
     }
 
@@ -184,6 +190,11 @@ class PurchaseController extends Controller
         if ($purchase->isCancelled) {
             return redirect()->route('purchases.show', $purchase)->with('error', 'İptal edilmiş alış düzenlenemez.');
         }
+
+        if ($purchase->isQuickGoodsReceived() || $request->boolean('quickGoods')) {
+            return $this->updateQuickGoods($request, $purchase);
+        }
+
         $validated = $request->validate([
             'supplierId' => 'required|exists:suppliers,id',
             'shippingCompanyId' => 'nullable|exists:shipping_companies,id',
@@ -286,6 +297,38 @@ class PurchaseController extends Controller
 
         $this->auditService->logUpdate('purchase', $purchase->id, [], $purchase->fresh()->toArray());
         return redirect()->route('purchases.show', $purchase)->with('success', 'Alış güncellendi.');
+    }
+
+    private function updateQuickGoods(Request $request, Purchase $purchase)
+    {
+        if ($request->filled('amount')) {
+            $request->merge(['amount' => money_parse($request->input('amount'))]);
+        }
+
+        $validated = $request->validate([
+            'supplierId' => 'required|exists:suppliers,id',
+            'amount' => 'required|numeric|min:0.01',
+            'purchaseDate' => 'required|date',
+            'notes' => 'required|string|max:1000',
+        ], [
+            'notes.required' => 'Ne alındığını / nedenini yazın.',
+        ]);
+
+        $amount = round((float) $validated['amount'], 2);
+        $purchase->update([
+            'supplierId' => $validated['supplierId'],
+            'purchaseDate' => $validated['purchaseDate'],
+            'notes' => $validated['notes'],
+            'subtotal' => $amount,
+            'kdvTotal' => 0,
+            'grandTotal' => $amount,
+        ]);
+
+        $this->auditService->logUpdate('purchase', $purchase->id, [], $purchase->fresh()->toArray());
+
+        return redirect()
+            ->route('suppliers.show', $purchase->supplierId)
+            ->with('success', 'Mal alımı güncellendi.');
     }
 
     public function destroy(Purchase $purchase)

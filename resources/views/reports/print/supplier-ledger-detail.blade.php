@@ -10,7 +10,7 @@
             'documentDate' => now(),
             'documentSubtitle' => ($from || $to) ? (($from?->format('d.m.Y') ?? '…') . ' – ' . ($to?->format('d.m.Y') ?? '…')) : 'Tüm hareketler',
         ])
-        @include('reports.partials.ledger-detail-table', ['print' => true])
+        @include('reports.partials.ledger-detail-table', ['print' => true, 'debtIsNegative' => true])
         @include('partials.print-document-footer', ['documentRef' => 'Tedarikçi Ekstre · ' . $supplier->name, 'footerNote' => null])
         </div>
     </div>

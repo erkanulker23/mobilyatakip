@@ -93,6 +93,16 @@
             'statHint' => 'Toplam borç (tahmini)',
             'keywords' => 'tedarikçi cari alış ödeme borç',
         ],
+        [
+            'category' => 'cari',
+            'title' => 'Tedarikçi Raporları',
+            'desc' => 'Mal alımları ve verilen ödemeler — tarih / tedarikçi filtreli.',
+            'route' => 'reports.supplier-reports',
+            'icon' => 'building',
+            'tone' => 'amber',
+            'statHint' => 'Mal alım + ödeme dökümü',
+            'keywords' => 'tedarikçi rapor mal alım ödeme verilen',
+        ],
     ];
     $reports = collect($reports)->reject(fn ($r) => ! empty($r['hidden']))->values();
     $categories = [

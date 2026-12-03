@@ -303,6 +303,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/raporlar/tedarikci-cari/yazdir', [\App\Http\Controllers\ReportsController::class, 'supplierLedgerPrint'])->name('reports.supplier-ledger.print');
     Route::get('/raporlar/tedarikci-cari/{supplier}', [\App\Http\Controllers\ReportsController::class, 'supplierLedgerDetail'])->name('reports.supplier-ledger-detail');
     Route::get('/raporlar/tedarikci-cari/{supplier}/yazdir', [\App\Http\Controllers\ReportsController::class, 'supplierLedgerDetailPrint'])->name('reports.supplier-ledger-detail.print');
+    Route::get('/raporlar/tedarikci', [\App\Http\Controllers\ReportsController::class, 'supplierReports'])->name('reports.supplier-reports');
+    Route::get('/raporlar/tedarikci/yazdir', [\App\Http\Controllers\ReportsController::class, 'supplierReportsPrint'])->name('reports.supplier-reports.print');
 
     Route::get('/profil', [\App\Http\Controllers\ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profil', [\App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');

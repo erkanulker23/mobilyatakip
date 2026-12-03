@@ -4,13 +4,75 @@
 @php
     $totalPurchases = $supplier->purchases->where('isCancelled', false)->sum('grandTotal');
     $totalPayments = $supplier->payments->sum('amount');
-    $balance = $totalPurchases - $totalPayments;
+    // Negatif = tedarikçiye borç (kırmızı), pozitif = tedarikçiden alacak
+    $balance = $totalPayments - $totalPurchases;
 @endphp
 
+@php
+    $ptLabels = \App\Support\PaymentType::labels();
+    $paymentFilterRows = $supplier->payments->sortByDesc('paymentDate')->values()->map(function ($pm) use ($ptLabels) {
+        return [
+            'id' => $pm->id,
+            'date' => $pm->paymentDate?->format('Y-m-d') ?? '',
+            'dateLabel' => $pm->paymentDate?->format('d.m.Y') ?? '—',
+            'amount' => (float) ($pm->amount ?? 0),
+            'type' => (string) ($pm->paymentType ?? ''),
+            'typeLabel' => $ptLabels[$pm->paymentType ?? ''] ?? ucfirst($pm->paymentType ?? '—'),
+            'desc' => $pm->displayDescription(),
+            'showUrl' => route('supplier-payments.show', $pm),
+            'editUrl' => route('supplier-payments.edit', $pm),
+            'sourceHtml' => view('partials.supplier-payment-source', ['payment' => $pm, 'hideDescription' => true])->render(),
+        ];
+    })->values();
+    $purchaseFilterRows = $supplier->purchases->where('isCancelled', false)->sortByDesc('purchaseDate')->values()->map(function ($p) {
+        return [
+            'id' => $p->id,
+            'number' => $p->purchaseNumber,
+            'date' => $p->purchaseDate?->format('Y-m-d') ?? '',
+            'dateLabel' => $p->purchaseDate?->format('d.m.Y') ?? '—',
+            'amount' => (float) $p->grandTotal,
+            'desc' => $p->displayDescription(),
+            'showUrl' => route('purchases.show', $p),
+            'editUrl' => route('purchases.edit', $p),
+            'printUrl' => route('purchases.print', $p),
+        ];
+    })->values();
+@endphp
 <div
     x-data="{
         showGoodsModal: @json($errors->any() && old('_form') === 'goods_received'),
-        showPaymentModal: false
+        showPaymentModal: false,
+        payQ: '',
+        payFrom: '',
+        payTo: '',
+        payType: '',
+        payments: @js($paymentFilterRows),
+        buyQ: '',
+        buyFrom: '',
+        buyTo: '',
+        purchases: @js($purchaseFilterRows),
+        get filteredPayments() {
+            const q = (this.payQ || '').toLocaleLowerCase('tr');
+            return this.payments.filter((row) => {
+                if (this.payFrom && row.date && row.date < this.payFrom) return false;
+                if (this.payTo && row.date && row.date > this.payTo) return false;
+                if (this.payType && row.type !== this.payType) return false;
+                if (!q) return true;
+                return (row.desc + ' ' + row.typeLabel + ' ' + row.amount).toLocaleLowerCase('tr').includes(q);
+            });
+        },
+        get filteredPurchases() {
+            const q = (this.buyQ || '').toLocaleLowerCase('tr');
+            return this.purchases.filter((row) => {
+                if (this.buyFrom && row.date && row.date < this.buyFrom) return false;
+                if (this.buyTo && row.date && row.date > this.buyTo) return false;
+                if (!q) return true;
+                return (row.desc + ' ' + row.number + ' ' + row.amount).toLocaleLowerCase('tr').includes(q);
+            });
+        },
+        money(n) {
+            return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(n || 0) + ' ₺';
+        }
     }"
 >
 
@@ -69,12 +131,12 @@
         <div class="flex items-center justify-between">
             <div>
                 <p class="text-xs font-medium text-neutral-500 dark:text-slate-400 uppercase tracking-wider">Bakiye</p>
-                <p class="text-xl font-semibold mt-1 tracking-tight {{ ($balance ?? 0) > 0 ? 'text-red-600 dark:text-red-400' : (($balance ?? 0) < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white') }}">{{ number_format($balance ?? 0, 0, ',', '.') }} ₺</p>
-                @if(($balance ?? 0) != 0)<p class="text-xs text-neutral-500 dark:text-slate-400 mt-0.5">{{ ($balance ?? 0) > 0 ? 'Tedarikçiye borç' : 'Tedarikçiden alacak' }}</p>@endif
-                <p class="text-xs text-slate-400 dark:text-neutral-500 mt-1">Mal alındı → borç artar · Ödeme yap → borç düşer.</p>
+                <p class="text-xl font-semibold mt-1 tracking-tight tabular-nums {{ ($balance ?? 0) < 0 ? 'text-red-600 dark:text-red-400' : (($balance ?? 0) > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white') }}">{{ number_format($balance ?? 0, 0, ',', '.') }} ₺</p>
+                @if(($balance ?? 0) != 0)<p class="text-xs text-neutral-500 dark:text-slate-400 mt-0.5">{{ ($balance ?? 0) < 0 ? 'Tedarikçiye borç' : 'Tedarikçiden alacak' }}</p>@endif
+                <p class="text-xs text-slate-400 dark:text-neutral-500 mt-1">Mal alındı → borç (−) · Ödeme → borç kapanır / alacak (+)</p>
             </div>
-            <div class="p-3 rounded-xl {{ ($balance ?? 0) > 0 ? 'bg-red-50 dark:bg-red-900/20' : (($balance ?? 0) < 0 ? 'bg-emerald-50 dark:bg-emerald-900/30' : 'bg-slate-100 dark:bg-slate-700') }}">
-                <svg class="w-6 h-6 {{ ($balance ?? 0) > 0 ? 'text-red-600 dark:text-red-400' : (($balance ?? 0) < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500 dark:text-slate-400') }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75m15.75 0h.75.75v-.75c0-.414-.336-.75-.75-.75h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"></path></svg>
+            <div class="p-3 rounded-xl {{ ($balance ?? 0) < 0 ? 'bg-red-50 dark:bg-red-900/20' : (($balance ?? 0) > 0 ? 'bg-emerald-50 dark:bg-emerald-900/30' : 'bg-slate-100 dark:bg-slate-700') }}">
+                <svg class="w-6 h-6 {{ ($balance ?? 0) < 0 ? 'text-red-600 dark:text-red-400' : (($balance ?? 0) > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500 dark:text-slate-400') }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75m15.75 0h.75.75v-.75c0-.414-.336-.75-.75-.75h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"></path></svg>
             </div>
         </div>
     </div>
@@ -118,50 +180,75 @@
             </div>
         </div>
         <div class="card overflow-hidden">
-            <div class="card-header flex items-center justify-between">
+            <div class="card-header flex flex-wrap items-center justify-between gap-2">
                 <span>Alışlar / Mal alımları</span>
-                <span class="text-xs font-normal text-neutral-500 dark:text-slate-400">{{ $supplier->purchases->where('isCancelled', false)->count() }} kayıt</span>
+                <span class="text-xs font-normal text-neutral-500 dark:text-slate-400" x-text="filteredPurchases.length + ' / ' + purchases.length + ' kayıt'"></span>
+            </div>
+            <div class="px-4 py-3 border-b border-neutral-100 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <input type="search" x-model.debounce.200ms="buyQ" class="form-input min-h-[40px]" placeholder="No / açıklama ara...">
+                <input type="date" x-model="buyFrom" class="form-input min-h-[40px]" title="Başlangıç">
+                <input type="date" x-model="buyTo" class="form-input min-h-[40px]" title="Bitiş">
+                <button type="button" class="btn-secondary min-h-[40px]" @click="buyQ=''; buyFrom=''; buyTo=''">Filtreyi temizle</button>
             </div>
             <div class="overflow-x-auto">
                 <table class="min-w-full">
                     <thead><tr class="border-b border-neutral-100 dark:border-slate-700"><th class="table-th">No</th><th class="table-th">Tarih</th><th class="table-th">Açıklama</th><th class="table-th text-right">Tutar</th><th class="table-th text-right">İşlem</th></tr></thead>
                     <tbody>
-                        @forelse($supplier->purchases->where('isCancelled', false)->sortByDesc('purchaseDate')->take(15) as $p)
-                        <tr class="border-b border-slate-50 dark:border-slate-700/50 hover:bg-slate-50/50 dark:hover:bg-slate-700/30 transition-colors">
-                            <td class="table-td"><a href="{{ route('purchases.show', $p) }}" class="font-medium text-emerald-600 dark:text-emerald-400 hover:underline">{{ $p->purchaseNumber }}</a></td>
-                            <td class="table-td">{{ $p->purchaseDate?->format('d.m.Y') }}</td>
-                            <td class="table-td text-sm text-neutral-600 dark:text-slate-300">{{ $p->notes ? \Illuminate\Support\Str::limit($p->notes, 50) : '—' }}</td>
-                            <td class="table-td text-right font-medium text-rose-600 dark:text-rose-400">{{ number_format($p->grandTotal, 0, ',', '.') }} ₺</td>
-                            <td class="table-td text-right">@include('partials.action-buttons', ['show' => route('purchases.show', $p), 'edit' => route('purchases.edit', $p), 'print' => route('purchases.print', $p)])</td>
-                        </tr>
-                        @empty
-                        <tr><td colspan="5" class="table-td text-center text-neutral-500 dark:text-slate-400 py-8">Henüz alış yok. «Mal Alındı» ile borç kaydı ekleyebilirsiniz.</td></tr>
-                        @endforelse
+                        <template x-for="row in filteredPurchases" :key="row.id">
+                            <tr class="border-b border-slate-50 dark:border-slate-700/50 hover:bg-slate-50/50 dark:hover:bg-slate-700/30 transition-colors">
+                                <td class="table-td"><a :href="row.showUrl" class="font-medium text-emerald-600 dark:text-emerald-400 hover:underline" x-text="row.number"></a></td>
+                                <td class="table-td" x-text="row.dateLabel"></td>
+                                <td class="table-td text-sm text-neutral-600 dark:text-slate-300" x-text="row.desc || '—'"></td>
+                                <td class="table-td text-right font-medium text-rose-600 dark:text-rose-400" x-text="money(row.amount)"></td>
+                                <td class="table-td text-right whitespace-nowrap">
+                                    <a :href="row.showUrl" class="text-sm text-emerald-600 hover:underline mr-2">Görüntüle</a>
+                                    <a :href="row.editUrl" class="text-sm text-neutral-600 dark:text-slate-300 hover:underline mr-2">Düzenle</a>
+                                    <a :href="row.printUrl" class="text-sm text-neutral-600 dark:text-slate-300 hover:underline" target="_blank">Yazdır</a>
+                                </td>
+                            </tr>
+                        </template>
+                        <tr x-show="purchases.length === 0"><td colspan="5" class="table-td text-center text-neutral-500 dark:text-slate-400 py-8">Henüz alış yok. «Mal Alındı» ile borç kaydı ekleyebilirsiniz.</td></tr>
+                        <tr x-show="purchases.length > 0 && filteredPurchases.length === 0"><td colspan="5" class="table-td text-center text-neutral-500 dark:text-slate-400 py-8">Filtreye uyan alış yok.</td></tr>
                     </tbody>
                 </table>
             </div>
         </div>
         <div class="card overflow-hidden">
-            <div class="card-header flex items-center justify-between">
+            <div class="card-header flex flex-wrap items-center justify-between gap-2">
                 <span>Yapılan Ödemeler</span>
-                <span class="text-xs font-normal text-neutral-500 dark:text-slate-400">{{ $supplier->payments->count() }} ödeme</span>
+                <span class="text-xs font-normal text-neutral-500 dark:text-slate-400" x-text="filteredPayments.length + ' / ' + payments.length + ' ödeme'"></span>
+            </div>
+            <div class="px-4 py-3 border-b border-neutral-100 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                <input type="search" x-model.debounce.200ms="payQ" class="form-input min-h-[40px] lg:col-span-2" placeholder="Açıklama / tip ara...">
+                <input type="date" x-model="payFrom" class="form-input min-h-[40px]" title="Başlangıç">
+                <input type="date" x-model="payTo" class="form-input min-h-[40px]" title="Bitiş">
+                <select x-model="payType" class="form-select min-h-[40px]">
+                    <option value="">Tüm tipler</option>
+                    @foreach($ptLabels as $value => $label)
+                    <option value="{{ $value }}">{{ $label }}</option>
+                    @endforeach
+                </select>
+                <button type="button" class="btn-secondary min-h-[40px]" @click="payQ=''; payFrom=''; payTo=''; payType=''">Filtreyi temizle</button>
             </div>
             <div class="overflow-x-auto">
                 <table class="min-w-full">
-                    <thead><tr class="border-b border-neutral-100 dark:border-slate-700"><th class="table-th">Tarih</th><th class="table-th text-right">Tutar</th><th class="table-th">Tip</th><th class="table-th">Kaynak</th><th class="table-th text-right w-40">İşlem</th></tr></thead>
+                    <thead><tr class="border-b border-neutral-100 dark:border-slate-700"><th class="table-th">Tarih</th><th class="table-th text-right">Tutar</th><th class="table-th">Tip</th><th class="table-th">Kaynak</th><th class="table-th">Açıklama</th><th class="table-th text-right w-40">İşlem</th></tr></thead>
                     <tbody>
-                        @php $pt = \App\Support\PaymentType::labels(); @endphp
-                        @forelse($supplier->payments->sortByDesc('paymentDate') as $pm)
-                        <tr class="border-b border-slate-50 dark:border-slate-700/50 hover:bg-slate-50/50 dark:hover:bg-slate-700/30 transition-colors">
-                            <td class="table-td">{{ $pm->paymentDate?->format('d.m.Y') }}</td>
-                            <td class="table-td text-right font-medium text-emerald-600 dark:text-emerald-400">{{ number_format($pm->amount ?? 0, 0, ',', '.') }} ₺</td>
-                            <td class="table-td">{{ $pt[$pm->paymentType ?? ''] ?? ucfirst($pm->paymentType ?? '—') }}</td>
-                            <td class="table-td">@include('partials.supplier-payment-source', ['payment' => $pm])</td>
-                            <td class="table-td text-right">@include('partials.action-buttons', ['show' => route('supplier-payments.show', $pm), 'edit' => route('supplier-payments.edit', $pm)])</td>
-                        </tr>
-                        @empty
-                        <tr><td colspan="5" class="table-td text-center text-neutral-500 dark:text-slate-400 py-8">Henüz ödeme yok.</td></tr>
-                        @endforelse
+                        <template x-for="row in filteredPayments" :key="row.id">
+                            <tr class="border-b border-slate-50 dark:border-slate-700/50 hover:bg-slate-50/50 dark:hover:bg-slate-700/30 transition-colors">
+                                <td class="table-td" x-text="row.dateLabel"></td>
+                                <td class="table-td text-right font-medium text-emerald-600 dark:text-emerald-400" x-text="money(row.amount)"></td>
+                                <td class="table-td" x-text="row.typeLabel"></td>
+                                <td class="table-td" x-html="row.sourceHtml"></td>
+                                <td class="table-td text-sm text-neutral-600 dark:text-slate-300" x-text="row.desc || '—'"></td>
+                                <td class="table-td text-right whitespace-nowrap">
+                                    <a :href="row.showUrl" class="text-sm text-emerald-600 hover:underline mr-2">Görüntüle</a>
+                                    <a :href="row.editUrl" class="text-sm text-neutral-600 dark:text-slate-300 hover:underline">Düzenle</a>
+                                </td>
+                            </tr>
+                        </template>
+                        <tr x-show="payments.length === 0"><td colspan="6" class="table-td text-center text-neutral-500 dark:text-slate-400 py-8">Henüz ödeme yok.</td></tr>
+                        <tr x-show="payments.length > 0 && filteredPayments.length === 0"><td colspan="6" class="table-td text-center text-neutral-500 dark:text-slate-400 py-8">Filtreye uyan ödeme yok.</td></tr>
                     </tbody>
                 </table>
             </div>

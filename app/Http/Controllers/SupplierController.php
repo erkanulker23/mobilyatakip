@@ -96,11 +96,13 @@ class SupplierController extends Controller
             'purchases.items.product',
             'products',
             'payments.purchase',
+            'payments.sales.customer',
             'payments.customerPayment.customer',
             'payments.customerPayment.sale',
             'city',
             'district',
         ]);
+
         return view('suppliers.show', compact('supplier'));
     }
 
@@ -160,11 +162,13 @@ class SupplierController extends Controller
         $supplier->load([
             'purchases.items.product',
             'payments.purchase',
+            'payments.sales.customer',
             'payments.customerPayment.customer',
             'payments.customerPayment.sale',
             'city',
             'district',
         ]);
+
         return view('suppliers.print', compact('supplier'));
     }
 

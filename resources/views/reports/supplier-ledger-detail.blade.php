@@ -25,6 +25,6 @@
 </div>
 
 <div class="card overflow-hidden">
-    @include('reports.partials.ledger-detail-table')
+    @include('reports.partials.ledger-detail-table', ['debtIsNegative' => true])
 </div>
 @endsection

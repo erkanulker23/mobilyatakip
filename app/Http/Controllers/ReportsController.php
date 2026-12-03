@@ -422,6 +422,20 @@ class ReportsController extends Controller
         ));
     }
 
+    /** Tedarikçi Raporları: Mal Alımları + Verilen Ödemeler */
+    public function supplierReports(Request $request)
+    {
+        return view('reports.supplier-reports', $this->supplierReportsData($request));
+    }
+
+    public function supplierReportsPrint(Request $request): View
+    {
+        return view('reports.print.supplier-reports', array_merge(
+            $this->supplierReportsData($request),
+            ['print' => true],
+        ));
+    }
+
     public function kdvReport(Request $request)
     {
         ['from' => $from, 'to' => $to, 'year' => $year] = ReportFilters::range($request);
@@ -1125,15 +1139,16 @@ class ReportsController extends Controller
                 'supplier' => $s,
                 'borc' => $borc,
                 'alacak' => $alacak,
-                'bakiye' => $borc - $alacak,
+                // Negatif = biz borçluyuz, pozitif = fazla ödeme / alacak
+                'bakiye' => $alacak - $borc,
             ];
         });
 
         if ($request->filled('tip')) {
             if ($request->tip === 'borclu') {
-                $suppliers = $suppliers->filter(fn ($r) => $r->bakiye > 0)->values();
-            } elseif ($request->tip === 'alacakli') {
                 $suppliers = $suppliers->filter(fn ($r) => $r->bakiye < 0)->values();
+            } elseif ($request->tip === 'alacakli') {
+                $suppliers = $suppliers->filter(fn ($r) => $r->bakiye > 0)->values();
             }
         }
 
@@ -1141,6 +1156,37 @@ class ReportsController extends Controller
     }
 
     /** @return array<string, mixed> */
+    private function supplierReportsData(Request $request): array
+    {
+        ['from' => $from, 'to' => $to, 'year' => $year] = ReportFilters::range($request);
+        $fromDate = $from->toDateString();
+        $toDate = $to->toDateString();
+        $supplierId = $request->input('supplierId');
+
+        $purchasesQuery = Purchase::with(['supplier', 'items.product'])
+            ->where('isCancelled', false)
+            ->whereDate('purchaseDate', '>=', $fromDate)
+            ->whereDate('purchaseDate', '<=', $toDate)
+            ->orderByDesc('purchaseDate')
+            ->orderByDesc('createdAt');
+        $paymentsQuery = SupplierPayment::with(['supplier', 'purchase', 'sales.customer'])
+            ->whereDate('paymentDate', '>=', $fromDate)
+            ->whereDate('paymentDate', '<=', $toDate)
+            ->orderByDesc('paymentDate')
+            ->orderByDesc('createdAt');
+
+        if ($supplierId) {
+            $purchasesQuery->where('supplierId', $supplierId);
+            $paymentsQuery->where('supplierId', $supplierId);
+        }
+
+        $purchases = $purchasesQuery->get();
+        $payments = $paymentsQuery->get();
+        $suppliers = Supplier::orderBy('name')->get(['id', 'name']);
+
+        return compact('from', 'to', 'year', 'purchases', 'payments', 'suppliers', 'supplierId');
+    }
+
     private function supplierLedgerDetailData(Supplier $supplier, Request $request): array
     {
         $supplier->load(['purchases', 'payments.purchase']);
@@ -1184,14 +1230,16 @@ class ReportsController extends Controller
         $openingBalance = 0;
         $filteredRows = collect();
         foreach ($rows as $r) {
+            // Alacak − borç: eksi = tedarikçiye borç
+            $delta = $r->alacak - $r->borc;
             if ($from && $r->date->lt($from)) {
-                $openingBalance += $r->borc - $r->alacak;
+                $openingBalance += $delta;
                 continue;
             }
             if ($to && $r->date->gt($to)) {
                 continue;
             }
-            $openingBalance += $r->borc - $r->alacak;
+            $openingBalance += $delta;
             $r->bakiye = $openingBalance;
             $filteredRows->push($r);
         }

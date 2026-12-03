@@ -1,4 +1,18 @@
-@php $print = $print ?? false; @endphp
+@php
+    $print = $print ?? false;
+    // Tedarikçi: eksi = borç. Müşteri: artı = borç.
+    $debtIsNegative = (bool) ($debtIsNegative ?? false);
+    $balanceClass = function (float $amount) use ($debtIsNegative): string {
+        if (abs($amount) < 0.005) {
+            return '';
+        }
+        $isDebt = $debtIsNegative ? $amount < 0 : $amount > 0;
+
+        return $isDebt
+            ? 'text-red-600 dark:text-red-400'
+            : 'text-emerald-600 dark:text-emerald-400';
+    };
+@endphp
 <table class="print-table min-w-full {{ $print ? '' : 'w-full' }}">
     <thead class="{{ $print ? '' : 'bg-slate-50 border-b border-neutral-200' }}">
         <tr>
@@ -16,7 +30,7 @@
             <td class="table-td font-medium">Açılış bakiyesi</td>
             <td class="table-td text-right">—</td>
             <td class="table-td text-right">—</td>
-            <td class="table-td text-right font-medium">{{ number_format($openingBalance, 0, ',', '.') }} ₺</td>
+            <td class="table-td text-right font-medium tabular-nums {{ $balanceClass((float) $openingBalance) }}">{{ number_format($openingBalance, 0, ',', '.') }} ₺</td>
         </tr>
         @endif
         @forelse($filteredRows as $r)
@@ -38,7 +52,7 @@
             </td>
             <td class="table-td text-right">{{ $r->borc > 0 ? number_format($r->borc, 0, ',', '.') . ' ₺' : '—' }}</td>
             <td class="table-td text-right">{{ $r->alacak > 0 ? number_format($r->alacak, 0, ',', '.') . ' ₺' : '—' }}</td>
-            <td class="table-td text-right font-medium">{{ number_format($r->bakiye, 0, ',', '.') }} ₺</td>
+            <td class="table-td text-right font-medium tabular-nums {{ $balanceClass((float) $r->bakiye) }}">{{ number_format($r->bakiye, 0, ',', '.') }} ₺</td>
         </tr>
         @empty
         <tr><td colspan="5" class="px-6 py-8 text-center text-neutral-500">Bu tarih aralığında hareket yok.</td></tr>

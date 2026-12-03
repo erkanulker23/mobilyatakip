@@ -18,12 +18,28 @@
             : '')
         . '</div>',
     'footerNote' => 'Alış fişi — tedarikçi cari kaydı için düzenlenmiştir.',
-    'items' => $purchase->items->map(fn($i) => ['name' => $i->product?->name, 'unitPrice' => $i->unitPrice, 'listPrice' => $i->listPrice, 'quantity' => $i->quantity, 'kdvRate' => $i->kdvRate ?? 18, 'lineTotal' => $i->lineTotal])->toArray(),
-    'showListPrice' => $purchase->items->contains(fn($i) => $i->listPrice !== null),
-    'showKdv' => true,
+    'items' => $purchase->items->isNotEmpty()
+        ? $purchase->items->map(fn ($i) => [
+            'name' => $i->product?->name,
+            'unitPrice' => $i->unitPrice,
+            'listPrice' => $i->listPrice,
+            'quantity' => $i->quantity,
+            'kdvRate' => $i->kdvRate ?? 18,
+            'lineTotal' => $i->lineTotal,
+        ])->toArray()
+        : [[
+            'name' => $purchase->displayDescription() !== '' ? $purchase->displayDescription() : 'Mal alımı',
+            'unitPrice' => $purchase->grandTotal,
+            'listPrice' => null,
+            'quantity' => 1,
+            'kdvRate' => 0,
+            'lineTotal' => $purchase->grandTotal,
+        ]],
+    'showListPrice' => $purchase->items->contains(fn ($i) => $i->listPrice !== null),
+    'showKdv' => $purchase->items->isNotEmpty(),
     'subtotal' => $purchase->subtotal,
     'kdvTotal' => $purchase->kdvTotal,
     'grandTotal' => $purchase->grandTotal,
-    'notes' => $purchase->notes,
+    'notes' => $purchase->items->isNotEmpty() ? $purchase->notes : null,
 ])
 @endsection

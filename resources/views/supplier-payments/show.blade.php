@@ -95,6 +95,22 @@
                 </dd>
             </div>
             @endif
+            @if($supplierPayment->sales->isNotEmpty())
+            <div class="md:col-span-2">
+                <dt class="form-label">Bağlı satışlar</dt>
+                <dd class="font-medium space-y-1">
+                    @foreach($supplierPayment->sales as $sale)
+                    <div>
+                        <a href="{{ route('sales.show', $sale) }}" class="text-emerald-600 dark:text-emerald-400 hover:underline">{{ $sale->saleNumber }}</a>
+                        @if($sale->customer)
+                            <span class="text-neutral-500 dark:text-slate-400"> · {{ $sale->customer->name }}</span>
+                        @endif
+                        <span class="text-neutral-500 dark:text-slate-400"> · {{ number_format((float) $sale->grandTotal, 0, ',', '.') }} ₺</span>
+                    </div>
+                    @endforeach
+                </dd>
+            </div>
+            @endif
             @if(!empty($supplierPayment->reference))
             <div>
                 <dt class="form-label">Referans</dt>
