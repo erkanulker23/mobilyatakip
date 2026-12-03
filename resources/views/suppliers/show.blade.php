@@ -53,13 +53,13 @@
         $movementRows->push([
             'id' => 'p-'.$p->id,
             'kind' => 'purchase',
-            'kindLabel' => 'Mal alımı',
+            'kindLabel' => 'Sipariş alımı',
             'date' => $p->purchaseDate?->format('Y-m-d') ?? '',
             'dateLabel' => $p->purchaseDate?->format('d.m.Y') ?? '—',
             'sort' => ($p->purchaseDate?->format('Y-m-d') ?? '0000-00-00').'|'.$p->createdAt?->format('Y-m-d H:i:s'),
             'signedAmount' => -1 * (float) $p->grandTotal,
             'type' => '',
-            'typeLabel' => $p->purchaseNumber ?: 'Mal alımı',
+            'typeLabel' => $p->purchaseNumber ?: 'Sipariş alımı',
             'desc' => $p->displayDescription(),
             'showUrl' => route('purchases.show', $p),
             'editUrl' => route('purchases.edit', $p),
@@ -128,7 +128,7 @@
         @include('partials.action-buttons', ['edit' => route('suppliers.edit', $supplier), 'print' => route('suppliers.print', $supplier)])
         <button type="button" @click="showGoodsModal = true" class="btn-secondary">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
-            Mal Alındı
+            Sipariş Alındı
         </button>
         <a href="{{ route('supplier-payments.create', ['supplierId' => $supplier->id]) }}" class="btn-primary">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
@@ -223,7 +223,7 @@
         </div>
         <div class="card overflow-hidden">
             <div class="card-header flex flex-wrap items-center justify-between gap-2">
-                <span>Hareketler · Mal alımları & ödemeler</span>
+                <span>Hareketler · Sipariş alımları & ödemeler</span>
                 <span class="text-xs font-normal text-neutral-500 dark:text-slate-400" x-text="filteredMovements.length + ' / ' + movements.length + ' kayıt'"></span>
             </div>
             <div class="px-4 py-3 border-b border-neutral-100 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
@@ -232,7 +232,7 @@
                 <input type="date" x-model="to" class="form-input min-h-[40px]" title="Bitiş">
                 <select x-model="kind" class="form-select min-h-[40px]">
                     <option value="">Tümü</option>
-                    <option value="purchase">Mal alımları</option>
+                    <option value="purchase">Sipariş alımları</option>
                     <option value="payment">Ödemeler</option>
                 </select>
                 <select x-model="payType" class="form-select min-h-[40px]" :disabled="kind === 'purchase'">
@@ -285,7 +285,7 @@
                             </tr>
                         </template>
                         <tr x-show="movements.length === 0">
-                            <td colspan="7" class="table-td text-center text-neutral-500 dark:text-slate-400 py-8">Henüz hareket yok. «Mal Alındı» veya «Tedarikçi Ödeme Yap» ile kayıt ekleyin.</td>
+                            <td colspan="7" class="table-td text-center text-neutral-500 dark:text-slate-400 py-8">Henüz hareket yok. «Sipariş Alındı» veya «Tedarikçi Ödeme Yap» ile kayıt ekleyin.</td>
                         </tr>
                         <tr x-show="movements.length > 0 && filteredMovements.length === 0">
                             <td colspan="7" class="table-td text-center text-neutral-500 dark:text-slate-400 py-8">Filtreye uyan hareket yok.</td>
@@ -296,12 +296,12 @@
         </div>
 </div>
 
-{{-- Mal alındı modal --}}
+{{-- Sipariş alındı modal --}}
 <div x-show="showGoodsModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="goods-received-title">
     <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" @click="showGoodsModal = false"></div>
     <div class="relative w-full max-w-lg rounded-2xl bg-white dark:bg-slate-800 shadow-xl border border-neutral-200 dark:border-slate-700 overflow-hidden max-h-[90vh] overflow-y-auto">
         <div class="px-5 pt-5 pb-1">
-            <h2 id="goods-received-title" class="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Tedarikçiden mal alındı</h2>
+            <h2 id="goods-received-title" class="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Tedarikçiden sipariş alındı</h2>
             <p class="mt-1 text-sm text-neutral-500 dark:text-slate-400">{{ $supplier->name }} — tutar borç olarak işlenir</p>
         </div>
         <form method="POST" action="{{ route('suppliers.goods-received', $supplier) }}" class="p-5 space-y-4">
@@ -309,7 +309,7 @@
             <input type="hidden" name="_form" value="goods_received">
 
             <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-sm text-amber-900 dark:text-amber-200">
-                Mal alındığında tedarikçiye borç yazılır. Ödeme yaptığınızda «Tedarikçi Ödeme Yap» ile borç düşer.
+                Sipariş alındığında tedarikçiye borç yazılır. Ödeme yaptığınızda «Tedarikçi Ödeme Yap» ile borç düşer.
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -330,7 +330,7 @@
             </div>
 
             <div>
-                <label class="form-label" for="goodsNotes">Ne alındı / neden *</label>
+                <label class="form-label" for="goodsNotes">Sipariş açıklaması *</label>
                 <textarea name="notes" id="goodsNotes" rows="3" required maxlength="1000"
                     class="form-textarea"
                     placeholder="Örn: Kapı menteşesi ve vida seti, 12 adet panel...">{{ old('_form') === 'goods_received' ? old('notes') : '' }}</textarea>

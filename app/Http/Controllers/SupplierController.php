@@ -106,7 +106,7 @@ class SupplierController extends Controller
         return view('suppliers.show', compact('supplier'));
     }
 
-    /** Tedarikçiden mal alındı — borç artırır (alış kaydı, stoksuz hızlı kayıt). */
+    /** Tedarikçiden sipariş alındı — borç artırır (alış kaydı, stoksuz hızlı kayıt). */
     public function storeGoodsReceived(Request $request, Supplier $supplier)
     {
         if ($request->filled('amount')) {
@@ -118,7 +118,7 @@ class SupplierController extends Controller
             'purchaseDate' => 'required|date',
             'notes' => 'required|string|max:1000',
         ], [
-            'notes.required' => 'Ne alındığını / nedenini yazın.',
+            'notes.required' => 'Sipariş açıklamasını yazın.',
         ]);
 
         $amount = (float) $validated['amount'];
@@ -154,7 +154,7 @@ class SupplierController extends Controller
 
         return redirect()
             ->route('suppliers.show', $supplier)
-            ->with('success', 'Mal alımı kaydedildi. Tedarikçiye ' . number_format($amount, 0, ',', '.') . ' ₺ borç eklendi.');
+            ->with('success', 'Sipariş alımı kaydedildi. Tedarikçiye ' . number_format($amount, 0, ',', '.') . ' ₺ borç eklendi.');
     }
 
     public function print(Supplier $supplier)

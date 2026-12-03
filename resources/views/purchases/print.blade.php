@@ -28,7 +28,7 @@
             'lineTotal' => $i->lineTotal,
         ])->toArray()
         : [[
-            'name' => $purchase->displayDescription() !== '' ? $purchase->displayDescription() : 'Mal alımı',
+            'name' => $purchase->displayDescription() !== '' ? $purchase->displayDescription() : 'Sipariş alımı',
             'unitPrice' => $purchase->grandTotal,
             'listPrice' => null,
             'quantity' => 1,

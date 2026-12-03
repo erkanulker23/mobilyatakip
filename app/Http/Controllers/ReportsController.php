@@ -422,7 +422,7 @@ class ReportsController extends Controller
         ));
     }
 
-    /** Tedarikçi Raporları: Mal Alımları + Verilen Ödemeler */
+    /** Tedarikçi Raporları: Sipariş Alımları + Verilen Ödemeler */
     public function supplierReports(Request $request)
     {
         return view('reports.supplier-reports', $this->supplierReportsData($request));

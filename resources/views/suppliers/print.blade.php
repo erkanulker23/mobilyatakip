@@ -23,8 +23,8 @@
                         'date' => $p->purchaseDate,
                         'sort' => ($p->purchaseDate?->format('Y-m-d') ?? '0000-00-00').'|'.($p->createdAt?->format('Y-m-d H:i:s') ?? ''),
                         'kind' => 'purchase',
-                        'kindLabel' => 'Mal alımı',
-                        'typeLabel' => $p->purchaseNumber ?: 'Mal alımı',
+                        'kindLabel' => 'Sipariş alımı',
+                        'typeLabel' => $p->purchaseNumber ?: 'Sipariş alımı',
                         'desc' => $p->displayDescription(),
                         'signedAmount' => -1 * (float) $p->grandTotal,
                         'source' => null,
@@ -117,7 +117,7 @@
 
             @include('partials.print-document-footer', [
                 'documentRef' => 'Tedarikçi Ekstre · ' . $supplier->name,
-                'footerNote' => 'Mal alımları (−) ve ödemeler (+) tek listede, tarihe göre sıralıdır.',
+                'footerNote' => 'Sipariş alımları (−) ve ödemeler (+) tek listede, tarihe göre sıralıdır.',
             ])
         </div>
     </div>

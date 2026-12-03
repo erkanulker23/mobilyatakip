@@ -311,7 +311,7 @@ class PurchaseController extends Controller
             'purchaseDate' => 'required|date',
             'notes' => 'required|string|max:1000',
         ], [
-            'notes.required' => 'Ne alındığını / nedenini yazın.',
+            'notes.required' => 'Sipariş açıklamasını yazın.',
         ]);
 
         $amount = round((float) $validated['amount'], 2);
@@ -328,7 +328,7 @@ class PurchaseController extends Controller
 
         return redirect()
             ->route('suppliers.show', $purchase->supplierId)
-            ->with('success', 'Mal alımı güncellendi.');
+            ->with('success', 'Sipariş alımı güncellendi.');
     }
 
     public function destroy(Purchase $purchase)

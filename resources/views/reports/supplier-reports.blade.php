@@ -10,7 +10,7 @@
             <span class="text-neutral-700">Tedarikçi Raporları</span>
         </div>
         <h1 class="page-title">Tedarikçi Raporları</h1>
-        <p class="page-desc">Mal alımları ve verilen ödemeler</p>
+        <p class="page-desc">Sipariş alımları ve verilen ödemeler</p>
     </div>
     @include('reports.partials.toolbar', [
         'printRoute' => 'reports.supplier-reports.print',
@@ -31,7 +31,7 @@
 
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
     <div class="card p-5">
-        <p class="text-xs font-medium text-neutral-500 uppercase tracking-wider">Mal Alımları</p>
+        <p class="text-xs font-medium text-neutral-500 uppercase tracking-wider">Sipariş Alımları</p>
         <p class="text-2xl font-semibold text-rose-600 mt-1">{{ number_format($purchases->sum('grandTotal'), 0, ',', '.') }} ₺</p>
         <p class="text-xs text-neutral-500 mt-1">{{ $purchases->count() }} kayıt</p>
     </div>
@@ -43,7 +43,7 @@
 </div>
 
 <div class="card overflow-hidden mb-6">
-    <div class="card-header">Mal Alımları</div>
+    <div class="card-header">Sipariş Alımları</div>
     <div class="overflow-x-auto">
         <table class="min-w-full">
             <thead>

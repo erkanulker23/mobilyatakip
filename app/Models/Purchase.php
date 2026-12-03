@@ -92,7 +92,7 @@ class Purchase extends BaseModel
         return '';
     }
 
-    /** «Mal Alındı» ile açılan kalemsiz borç kaydı. */
+    /** «Sipariş Alındı» ile açılan kalemsiz borç kaydı. */
     public function isQuickGoodsReceived(): bool
     {
         if ($this->warehouseId !== null) {

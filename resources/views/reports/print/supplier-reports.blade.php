@@ -12,7 +12,7 @@
             ])
 
             <div class="print-section-lg">
-                <p class="print-section-title">Mal Alımları ({{ number_format($purchases->sum('grandTotal'), 0, ',', '.') }} ₺)</p>
+                <p class="print-section-title">Sipariş Alımları ({{ number_format($purchases->sum('grandTotal'), 0, ',', '.') }} ₺)</p>
                 <table class="print-table">
                     <thead>
                         <tr>
@@ -69,7 +69,7 @@
 
             @include('partials.print-document-footer', [
                 'documentRef' => 'Tedarikçi Raporları',
-                'footerNote' => 'Mal alımları ve verilen ödemeler dökümü.',
+                'footerNote' => 'Sipariş alımları ve verilen ödemeler dökümü.',
             ])
         </div>
     </div>

@@ -96,12 +96,12 @@
         [
             'category' => 'cari',
             'title' => 'Tedarikçi Raporları',
-            'desc' => 'Mal alımları ve verilen ödemeler — tarih / tedarikçi filtreli.',
+            'desc' => 'Sipariş alımları ve verilen ödemeler — tarih / tedarikçi filtreli.',
             'route' => 'reports.supplier-reports',
             'icon' => 'building',
             'tone' => 'amber',
-            'statHint' => 'Mal alım + ödeme dökümü',
-            'keywords' => 'tedarikçi rapor mal alım ödeme verilen',
+            'statHint' => 'Sipariş alım + ödeme dökümü',
+            'keywords' => 'tedarikçi rapor sipariş alım ödeme verilen',
         ],
     ];
     $reports = collect($reports)->reject(fn ($r) => ! empty($r['hidden']))->values();

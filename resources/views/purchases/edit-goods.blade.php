@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Mal Alımı Düzenle · ' . $purchase->purchaseNumber)
+@section('title', 'Sipariş Alımı Düzenle · ' . $purchase->purchaseNumber)
 @section('content')
 <div class="mb-6">
     <nav class="flex items-center gap-2 text-sm text-neutral-500 dark:text-slate-400 mb-1">
@@ -9,7 +9,7 @@
         <span>/</span>
         <span class="text-neutral-700 dark:text-slate-300">Düzenle</span>
     </nav>
-    <h1 class="page-title">Mal Alımı Düzenle</h1>
+    <h1 class="page-title">Sipariş Alımı Düzenle</h1>
     <p class="page-desc">{{ $purchase->purchaseNumber }} — tutar, tarih ve açıklama</p>
 </div>
 
@@ -50,7 +50,7 @@
         </div>
 
         <div>
-            <label class="form-label">Açıklama / Ne alındı *</label>
+            <label class="form-label">Sipariş açıklaması *</label>
             <textarea name="notes" rows="4" required maxlength="1000" class="form-textarea">{{ old('notes', $purchase->notes) }}</textarea>
         </div>
 
