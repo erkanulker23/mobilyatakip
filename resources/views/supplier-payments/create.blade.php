@@ -42,9 +42,26 @@
                 <p class="text-lg font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">{{ number_format($supplierBalance->alacak, 0, ',', '.') }} ₺</p>
             </div>
             <div>
-                <p class="text-xs font-medium text-neutral-500 dark:text-slate-400 uppercase tracking-wider">Bakiye</p>
-                <p class="text-lg font-semibold mt-0.5 tabular-nums {{ $supplierBalance->bakiye < 0 ? 'text-red-600 dark:text-red-400' : ($supplierBalance->bakiye > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white') }}">{{ number_format($supplierBalance->bakiye, 0, ',', '.') }} ₺</p>
-                @if($supplierBalance->bakiye != 0)<p class="text-xs text-neutral-500 dark:text-slate-400">{{ $supplierBalance->bakiye < 0 ? 'Tedarikçiye borç' : 'Tedarikçiden alacak' }}</p>@endif
+                @php
+                    $sb = (float) $supplierBalance->bakiye;
+                    $sbAbs = abs($sb);
+                    if ($sb < -0.005) {
+                        $sbTitle = 'Biz borçluyuz';
+                        $sbHint = 'Tedarikçiye borcumuz';
+                        $sbClass = 'text-red-600 dark:text-red-400';
+                    } elseif ($sb > 0.005) {
+                        $sbTitle = 'Tedarikçi bize borçlu';
+                        $sbHint = 'Tedarikçiden alacağımız';
+                        $sbClass = 'text-emerald-600 dark:text-emerald-400';
+                    } else {
+                        $sbTitle = 'Borç yok';
+                        $sbHint = 'Hesap dengede';
+                        $sbClass = 'text-slate-900 dark:text-white';
+                    }
+                @endphp
+                <p class="text-xs font-medium text-neutral-500 dark:text-slate-400 uppercase tracking-wider">{{ $sbHint }}</p>
+                <p class="text-lg font-semibold mt-0.5 tabular-nums {{ $sbClass }}">{{ number_format($sbAbs, 0, ',', '.') }} ₺</p>
+                <p class="text-xs font-medium mt-0.5 {{ $sbClass }}">{{ $sbTitle }}</p>
             </div>
         </div>
         @endif

@@ -16,6 +16,35 @@
                 $totalPayments = $supplier->payments->sum('amount');
                 $balance = $totalPayments - $totalPurchases;
                 $pt = \App\Support\PaymentType::labels();
+
+                $movements = collect();
+                foreach ($purchases as $p) {
+                    $movements->push((object) [
+                        'date' => $p->purchaseDate,
+                        'sort' => ($p->purchaseDate?->format('Y-m-d') ?? '0000-00-00').'|'.($p->createdAt?->format('Y-m-d H:i:s') ?? ''),
+                        'kind' => 'purchase',
+                        'kindLabel' => 'Mal alımı',
+                        'typeLabel' => $p->purchaseNumber ?: 'Mal alımı',
+                        'desc' => $p->displayDescription(),
+                        'signedAmount' => -1 * (float) $p->grandTotal,
+                        'source' => null,
+                        'payment' => null,
+                    ]);
+                }
+                foreach ($supplier->payments as $pm) {
+                    $movements->push((object) [
+                        'date' => $pm->paymentDate,
+                        'sort' => ($pm->paymentDate?->format('Y-m-d') ?? '0000-00-00').'|'.($pm->createdAt?->format('Y-m-d H:i:s') ?? ''),
+                        'kind' => 'payment',
+                        'kindLabel' => 'Ödeme',
+                        'typeLabel' => $pt[$pm->paymentType ?? ''] ?? ucfirst($pm->paymentType ?? '—'),
+                        'desc' => $pm->displayDescription(),
+                        'signedAmount' => (float) ($pm->amount ?? 0),
+                        'source' => true,
+                        'payment' => $pm,
+                    ]);
+                }
+                $movements = $movements->sortByDesc('sort')->values();
             @endphp
             <div class="print-meta-grid print-section-lg">
                 <div class="print-card">
@@ -30,90 +59,57 @@
                     <p class="print-label">Bakiye Özeti</p>
                     <div class="print-totals-row"><span>Toplam Alış</span><span>{{ number_format($totalPurchases, 0, ',', '.') }} ₺</span></div>
                     <div class="print-totals-row"><span>Toplam Ödenen</span><span>{{ number_format($totalPayments, 0, ',', '.') }} ₺</span></div>
-                    <div class="print-totals-grand"><span>Bakiye</span><span class="{{ $balance < 0 ? 'text-red-600' : ($balance > 0 ? 'text-green-600' : '') }}">{{ number_format($balance, 0, ',', '.') }} ₺</span></div>
-                    @if($balance != 0)
-                    <p class="print-muted mt-1">{{ $balance < 0 ? 'Tedarikçiye borç' : 'Tedarikçiden alacak' }}</p>
-                    @endif
+                    @php
+                        $balanceAbs = abs($balance);
+                        if ($balance < -0.005) {
+                            $balanceTitle = 'Tedarikçiye borcumuz';
+                            $balanceBadge = 'Biz borçluyuz';
+                        } elseif ($balance > 0.005) {
+                            $balanceTitle = 'Tedarikçiden alacağımız';
+                            $balanceBadge = 'Tedarikçi bize borçlu';
+                        } else {
+                            $balanceTitle = 'Bakiye';
+                            $balanceBadge = 'Hesap dengede';
+                        }
+                    @endphp
+                    <div class="print-totals-grand"><span>{{ $balanceTitle }}</span><span class="{{ $balance < 0 ? 'text-red-600' : ($balance > 0 ? 'text-green-600' : '') }}">{{ number_format($balanceAbs, 0, ',', '.') }} ₺</span></div>
+                    <p class="print-muted mt-1">{{ $balanceBadge }}</p>
                 </div>
             </div>
 
             <div class="print-section-lg">
-                <p class="print-section-title">Alışlar / Mal Alımları</p>
-                <table class="print-table">
-                    <thead>
-                        <tr>
-                            <th class="text-left">Alış No</th>
-                            <th class="text-left">Tarih</th>
-                            <th class="text-left">Açıklama / Ürün</th>
-                            <th class="text-right">Adet</th>
-                            <th class="text-right">Birim Fiyat</th>
-                            <th class="text-right">Toplam</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($purchases->sortByDesc('purchaseDate') as $p)
-                            @php $purchaseDesc = $p->displayDescription(); @endphp
-                            @if($p->items->isNotEmpty())
-                                @foreach($p->items as $i)
-                                <tr>
-                                    <td class="font-medium">{{ $p->purchaseNumber }}</td>
-                                    <td class="print-muted">{{ $p->purchaseDate?->format('d.m.Y') }}</td>
-                                    <td>
-                                        {{ $i->product?->name ?? '—' }}
-                                        @if($loop->first && $p->notes)
-                                            <div class="print-muted text-xs mt-0.5 whitespace-pre-wrap">{{ $p->notes }}</div>
-                                        @endif
-                                    </td>
-                                    <td class="text-right">{{ $i->quantity }}</td>
-                                    <td class="text-right print-muted">{{ number_format($i->unitPrice ?? 0, 0, ',', '.') }} ₺</td>
-                                    <td class="text-right font-medium">{{ number_format($i->lineTotal ?? 0, 0, ',', '.') }} ₺</td>
-                                </tr>
-                                @endforeach
-                            @else
-                                <tr>
-                                    <td class="font-medium">{{ $p->purchaseNumber }}</td>
-                                    <td class="print-muted">{{ $p->purchaseDate?->format('d.m.Y') }}</td>
-                                    <td class="whitespace-pre-wrap">{{ $purchaseDesc !== '' ? $purchaseDesc : '—' }}</td>
-                                    <td class="text-right">—</td>
-                                    <td class="text-right print-muted">—</td>
-                                    <td class="text-right font-medium">{{ number_format($p->grandTotal, 0, ',', '.') }} ₺</td>
-                                </tr>
-                            @endif
-                            <tr>
-                                <td colspan="5" class="text-right font-medium print-muted">Alış Toplam</td>
-                                <td class="text-right font-bold">{{ number_format($p->grandTotal, 0, ',', '.') }} ₺</td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="6" class="text-center print-muted py-4">Alış kaydı yok.</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="print-section">
-                <p class="print-section-title">Yapılan Ödemeler</p>
+                <p class="print-section-title">Hareketler (tarihe göre)</p>
                 <table class="print-table">
                     <thead>
                         <tr>
                             <th class="text-left">Tarih</th>
-                            <th class="text-right">Tutar</th>
-                            <th class="text-left">Tip</th>
+                            <th class="text-left">Tür</th>
+                            <th class="text-left">Tip / No</th>
                             <th class="text-left">Kaynak</th>
                             <th class="text-left">Açıklama</th>
+                            <th class="text-right">Tutar</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse($supplier->payments->sortByDesc('paymentDate') as $pm)
-                        @php $payDesc = $pm->displayDescription(); @endphp
+                        @forelse($movements as $row)
                         <tr>
-                            <td class="print-muted">{{ $pm->paymentDate?->format('d.m.Y') }}</td>
-                            <td class="text-right font-medium">{{ number_format($pm->amount ?? 0, 0, ',', '.') }} ₺</td>
-                            <td>{{ $pt[$pm->paymentType ?? ''] ?? ucfirst($pm->paymentType ?? '—') }}</td>
-                            <td class="print-muted">@include('partials.supplier-payment-source', ['payment' => $pm, 'hideDescription' => true])</td>
-                            <td class="print-muted whitespace-pre-wrap">{{ $payDesc !== '' ? $payDesc : '—' }}</td>
+                            <td class="print-muted">{{ $row->date?->format('d.m.Y') ?? '—' }}</td>
+                            <td>{{ $row->kindLabel }}</td>
+                            <td>{{ $row->typeLabel }}</td>
+                            <td class="print-muted">
+                                @if($row->kind === 'payment' && $row->payment)
+                                    @include('partials.supplier-payment-source', ['payment' => $row->payment, 'hideDescription' => true])
+                                @else
+                                    —
+                                @endif
+                            </td>
+                            <td class="print-muted whitespace-pre-wrap">{{ $row->desc !== '' ? $row->desc : '—' }}</td>
+                            <td class="text-right font-medium {{ $row->signedAmount < 0 ? 'text-red-600' : ($row->signedAmount > 0 ? 'text-green-600' : '') }}">
+                                {{ number_format($row->signedAmount, 0, ',', '.') }} ₺
+                            </td>
                         </tr>
                         @empty
-                        <tr><td colspan="5" class="text-center print-muted py-4">Ödeme kaydı yok.</td></tr>
+                        <tr><td colspan="6" class="text-center print-muted py-4">Hareket kaydı yok.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -121,7 +117,7 @@
 
             @include('partials.print-document-footer', [
                 'documentRef' => 'Tedarikçi Ekstre · ' . $supplier->name,
-                'footerNote' => 'Tedarikçi cari ekstresi — bilgilendirme amaçlıdır.',
+                'footerNote' => 'Mal alımları (−) ve ödemeler (+) tek listede, tarihe göre sıralıdır.',
             ])
         </div>
     </div>

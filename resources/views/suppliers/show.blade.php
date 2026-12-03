@@ -4,70 +4,108 @@
 @php
     $totalPurchases = $supplier->purchases->where('isCancelled', false)->sum('grandTotal');
     $totalPayments = $supplier->payments->sum('amount');
-    // Negatif = tedarikçiye borç (kırmızı), pozitif = tedarikçiden alacak
+    // Negatif = tedarikçiye borç, pozitif = tedarikçiden alacak
     $balance = $totalPayments - $totalPurchases;
+    $balanceAbs = abs($balance);
+    if ($balance < -0.005) {
+        $balanceStatus = [
+            'key' => 'biz_borclu',
+            'badge' => 'Biz borçluyuz',
+            'title' => 'Tedarikçiye borcumuz',
+            'hint' => 'Bu tutarı tedarikçiye ödemeniz gerekiyor.',
+            'amountClass' => 'text-red-600 dark:text-red-400',
+            'badgeClass' => 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
+            'iconBg' => 'bg-red-50 dark:bg-red-900/20',
+            'iconClass' => 'text-red-600 dark:text-red-400',
+            'cardRing' => 'ring-1 ring-red-200 dark:ring-red-800/50',
+        ];
+    } elseif ($balance > 0.005) {
+        $balanceStatus = [
+            'key' => 'tedarikci_borclu',
+            'badge' => 'Tedarikçi bize borçlu',
+            'title' => 'Tedarikçiden alacağımız',
+            'hint' => 'Fazla ödeme yaptınız; tedarikçi size borçlu.',
+            'amountClass' => 'text-emerald-600 dark:text-emerald-400',
+            'badgeClass' => 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
+            'iconBg' => 'bg-emerald-50 dark:bg-emerald-900/30',
+            'iconClass' => 'text-emerald-600 dark:text-emerald-400',
+            'cardRing' => 'ring-1 ring-emerald-200 dark:ring-emerald-800/50',
+        ];
+    } else {
+        $balanceStatus = [
+            'key' => 'dengede',
+            'badge' => 'Borç yok',
+            'title' => 'Hesap dengede',
+            'hint' => 'Alış ve ödemeler eşit.',
+            'amountClass' => 'text-slate-900 dark:text-white',
+            'badgeClass' => 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
+            'iconBg' => 'bg-slate-100 dark:bg-slate-700',
+            'iconClass' => 'text-neutral-500 dark:text-slate-400',
+            'cardRing' => '',
+        ];
+    }
 @endphp
 
 @php
     $ptLabels = \App\Support\PaymentType::labels();
-    $paymentFilterRows = $supplier->payments->sortByDesc('paymentDate')->values()->map(function ($pm) use ($ptLabels) {
-        return [
-            'id' => $pm->id,
+    $movementRows = collect();
+    foreach ($supplier->purchases->where('isCancelled', false) as $p) {
+        $movementRows->push([
+            'id' => 'p-'.$p->id,
+            'kind' => 'purchase',
+            'kindLabel' => 'Mal alımı',
+            'date' => $p->purchaseDate?->format('Y-m-d') ?? '',
+            'dateLabel' => $p->purchaseDate?->format('d.m.Y') ?? '—',
+            'sort' => ($p->purchaseDate?->format('Y-m-d') ?? '0000-00-00').'|'.$p->createdAt?->format('Y-m-d H:i:s'),
+            'signedAmount' => -1 * (float) $p->grandTotal,
+            'type' => '',
+            'typeLabel' => $p->purchaseNumber ?: 'Mal alımı',
+            'desc' => $p->displayDescription(),
+            'showUrl' => route('purchases.show', $p),
+            'editUrl' => route('purchases.edit', $p),
+            'printUrl' => route('purchases.print', $p),
+            'sourceHtml' => '',
+        ]);
+    }
+    foreach ($supplier->payments as $pm) {
+        $movementRows->push([
+            'id' => 'm-'.$pm->id,
+            'kind' => 'payment',
+            'kindLabel' => 'Ödeme',
             'date' => $pm->paymentDate?->format('Y-m-d') ?? '',
             'dateLabel' => $pm->paymentDate?->format('d.m.Y') ?? '—',
-            'amount' => (float) ($pm->amount ?? 0),
+            'sort' => ($pm->paymentDate?->format('Y-m-d') ?? '0000-00-00').'|'.$pm->createdAt?->format('Y-m-d H:i:s'),
+            'signedAmount' => (float) ($pm->amount ?? 0),
             'type' => (string) ($pm->paymentType ?? ''),
             'typeLabel' => $ptLabels[$pm->paymentType ?? ''] ?? ucfirst($pm->paymentType ?? '—'),
             'desc' => $pm->displayDescription(),
             'showUrl' => route('supplier-payments.show', $pm),
             'editUrl' => route('supplier-payments.edit', $pm),
+            'printUrl' => '',
             'sourceHtml' => view('partials.supplier-payment-source', ['payment' => $pm, 'hideDescription' => true])->render(),
-        ];
-    })->values();
-    $purchaseFilterRows = $supplier->purchases->where('isCancelled', false)->sortByDesc('purchaseDate')->values()->map(function ($p) {
-        return [
-            'id' => $p->id,
-            'number' => $p->purchaseNumber,
-            'date' => $p->purchaseDate?->format('Y-m-d') ?? '',
-            'dateLabel' => $p->purchaseDate?->format('d.m.Y') ?? '—',
-            'amount' => (float) $p->grandTotal,
-            'desc' => $p->displayDescription(),
-            'showUrl' => route('purchases.show', $p),
-            'editUrl' => route('purchases.edit', $p),
-            'printUrl' => route('purchases.print', $p),
-        ];
-    })->values();
+        ]);
+    }
+    $movementRows = $movementRows->sortByDesc('sort')->values();
 @endphp
 <div
     x-data="{
         showGoodsModal: @json($errors->any() && old('_form') === 'goods_received'),
         showPaymentModal: false,
-        payQ: '',
-        payFrom: '',
-        payTo: '',
+        q: '',
+        from: '',
+        to: '',
+        kind: '',
         payType: '',
-        payments: @js($paymentFilterRows),
-        buyQ: '',
-        buyFrom: '',
-        buyTo: '',
-        purchases: @js($purchaseFilterRows),
-        get filteredPayments() {
-            const q = (this.payQ || '').toLocaleLowerCase('tr');
-            return this.payments.filter((row) => {
-                if (this.payFrom && row.date && row.date < this.payFrom) return false;
-                if (this.payTo && row.date && row.date > this.payTo) return false;
-                if (this.payType && row.type !== this.payType) return false;
+        movements: @js($movementRows),
+        get filteredMovements() {
+            const q = (this.q || '').toLocaleLowerCase('tr');
+            return this.movements.filter((row) => {
+                if (this.kind && row.kind !== this.kind) return false;
+                if (this.from && row.date && row.date < this.from) return false;
+                if (this.to && row.date && row.date > this.to) return false;
+                if (this.payType && (row.kind !== 'payment' || row.type !== this.payType)) return false;
                 if (!q) return true;
-                return (row.desc + ' ' + row.typeLabel + ' ' + row.amount).toLocaleLowerCase('tr').includes(q);
-            });
-        },
-        get filteredPurchases() {
-            const q = (this.buyQ || '').toLocaleLowerCase('tr');
-            return this.purchases.filter((row) => {
-                if (this.buyFrom && row.date && row.date < this.buyFrom) return false;
-                if (this.buyTo && row.date && row.date > this.buyTo) return false;
-                if (!q) return true;
-                return (row.desc + ' ' + row.number + ' ' + row.amount).toLocaleLowerCase('tr').includes(q);
+                return (row.desc + ' ' + row.typeLabel + ' ' + row.kindLabel + ' ' + row.signedAmount).toLocaleLowerCase('tr').includes(q);
             });
         },
         money(n) {
@@ -127,16 +165,20 @@
             </div>
         </div>
     </div>
-    <div class="card p-5">
-        <div class="flex items-center justify-between">
-            <div>
-                <p class="text-xs font-medium text-neutral-500 dark:text-slate-400 uppercase tracking-wider">Bakiye</p>
-                <p class="text-xl font-semibold mt-1 tracking-tight tabular-nums {{ ($balance ?? 0) < 0 ? 'text-red-600 dark:text-red-400' : (($balance ?? 0) > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white') }}">{{ number_format($balance ?? 0, 0, ',', '.') }} ₺</p>
-                @if(($balance ?? 0) != 0)<p class="text-xs text-neutral-500 dark:text-slate-400 mt-0.5">{{ ($balance ?? 0) < 0 ? 'Tedarikçiye borç' : 'Tedarikçiden alacak' }}</p>@endif
-                <p class="text-xs text-slate-400 dark:text-neutral-500 mt-1">Mal alındı → borç (−) · Ödeme → borç kapanır / alacak (+)</p>
+    <div class="card p-5 {{ $balanceStatus['cardRing'] }}">
+        <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <p class="text-xs font-medium text-neutral-500 dark:text-slate-400 uppercase tracking-wider">{{ $balanceStatus['title'] }}</p>
+                    <span class="inline-flex px-2 py-0.5 text-xs font-semibold rounded-full {{ $balanceStatus['badgeClass'] }}">{{ $balanceStatus['badge'] }}</span>
+                </div>
+                <p class="text-xl font-semibold mt-1.5 tracking-tight tabular-nums {{ $balanceStatus['amountClass'] }}">
+                    {{ number_format($balanceAbs, 0, ',', '.') }} ₺
+                </p>
+                <p class="text-xs text-neutral-500 dark:text-slate-400 mt-1 leading-relaxed">{{ $balanceStatus['hint'] }}</p>
             </div>
-            <div class="p-3 rounded-xl {{ ($balance ?? 0) < 0 ? 'bg-red-50 dark:bg-red-900/20' : (($balance ?? 0) > 0 ? 'bg-emerald-50 dark:bg-emerald-900/30' : 'bg-slate-100 dark:bg-slate-700') }}">
-                <svg class="w-6 h-6 {{ ($balance ?? 0) < 0 ? 'text-red-600 dark:text-red-400' : (($balance ?? 0) > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500 dark:text-slate-400') }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75m15.75 0h.75.75v-.75c0-.414-.336-.75-.75-.75h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"></path></svg>
+            <div class="p-3 rounded-xl shrink-0 {{ $balanceStatus['iconBg'] }}">
+                <svg class="w-6 h-6 {{ $balanceStatus['iconClass'] }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75m15.75 0h.75.75v-.75c0-.414-.336-.75-.75-.75h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"></path></svg>
             </div>
         </div>
     </div>
@@ -181,74 +223,73 @@
         </div>
         <div class="card overflow-hidden">
             <div class="card-header flex flex-wrap items-center justify-between gap-2">
-                <span>Alışlar / Mal alımları</span>
-                <span class="text-xs font-normal text-neutral-500 dark:text-slate-400" x-text="filteredPurchases.length + ' / ' + purchases.length + ' kayıt'"></span>
-            </div>
-            <div class="px-4 py-3 border-b border-neutral-100 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <input type="search" x-model.debounce.200ms="buyQ" class="form-input min-h-[40px]" placeholder="No / açıklama ara...">
-                <input type="date" x-model="buyFrom" class="form-input min-h-[40px]" title="Başlangıç">
-                <input type="date" x-model="buyTo" class="form-input min-h-[40px]" title="Bitiş">
-                <button type="button" class="btn-secondary min-h-[40px]" @click="buyQ=''; buyFrom=''; buyTo=''">Filtreyi temizle</button>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="min-w-full">
-                    <thead><tr class="border-b border-neutral-100 dark:border-slate-700"><th class="table-th">No</th><th class="table-th">Tarih</th><th class="table-th">Açıklama</th><th class="table-th text-right">Tutar</th><th class="table-th text-right">İşlem</th></tr></thead>
-                    <tbody>
-                        <template x-for="row in filteredPurchases" :key="row.id">
-                            <tr class="border-b border-slate-50 dark:border-slate-700/50 hover:bg-slate-50/50 dark:hover:bg-slate-700/30 transition-colors">
-                                <td class="table-td"><a :href="row.showUrl" class="font-medium text-emerald-600 dark:text-emerald-400 hover:underline" x-text="row.number"></a></td>
-                                <td class="table-td" x-text="row.dateLabel"></td>
-                                <td class="table-td text-sm text-neutral-600 dark:text-slate-300" x-text="row.desc || '—'"></td>
-                                <td class="table-td text-right font-medium text-rose-600 dark:text-rose-400" x-text="money(row.amount)"></td>
-                                <td class="table-td text-right whitespace-nowrap">
-                                    <a :href="row.showUrl" class="text-sm text-emerald-600 hover:underline mr-2">Görüntüle</a>
-                                    <a :href="row.editUrl" class="text-sm text-neutral-600 dark:text-slate-300 hover:underline mr-2">Düzenle</a>
-                                    <a :href="row.printUrl" class="text-sm text-neutral-600 dark:text-slate-300 hover:underline" target="_blank">Yazdır</a>
-                                </td>
-                            </tr>
-                        </template>
-                        <tr x-show="purchases.length === 0"><td colspan="5" class="table-td text-center text-neutral-500 dark:text-slate-400 py-8">Henüz alış yok. «Mal Alındı» ile borç kaydı ekleyebilirsiniz.</td></tr>
-                        <tr x-show="purchases.length > 0 && filteredPurchases.length === 0"><td colspan="5" class="table-td text-center text-neutral-500 dark:text-slate-400 py-8">Filtreye uyan alış yok.</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-        <div class="card overflow-hidden">
-            <div class="card-header flex flex-wrap items-center justify-between gap-2">
-                <span>Yapılan Ödemeler</span>
-                <span class="text-xs font-normal text-neutral-500 dark:text-slate-400" x-text="filteredPayments.length + ' / ' + payments.length + ' ödeme'"></span>
+                <span>Hareketler · Mal alımları & ödemeler</span>
+                <span class="text-xs font-normal text-neutral-500 dark:text-slate-400" x-text="filteredMovements.length + ' / ' + movements.length + ' kayıt'"></span>
             </div>
             <div class="px-4 py-3 border-b border-neutral-100 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-                <input type="search" x-model.debounce.200ms="payQ" class="form-input min-h-[40px] lg:col-span-2" placeholder="Açıklama / tip ara...">
-                <input type="date" x-model="payFrom" class="form-input min-h-[40px]" title="Başlangıç">
-                <input type="date" x-model="payTo" class="form-input min-h-[40px]" title="Bitiş">
-                <select x-model="payType" class="form-select min-h-[40px]">
-                    <option value="">Tüm tipler</option>
+                <input type="search" x-model.debounce.200ms="q" class="form-input min-h-[40px] lg:col-span-2" placeholder="Açıklama / tip / no ara...">
+                <input type="date" x-model="from" class="form-input min-h-[40px]" title="Başlangıç">
+                <input type="date" x-model="to" class="form-input min-h-[40px]" title="Bitiş">
+                <select x-model="kind" class="form-select min-h-[40px]">
+                    <option value="">Tümü</option>
+                    <option value="purchase">Mal alımları</option>
+                    <option value="payment">Ödemeler</option>
+                </select>
+                <select x-model="payType" class="form-select min-h-[40px]" :disabled="kind === 'purchase'">
+                    <option value="">Ödeme tipi (tümü)</option>
                     @foreach($ptLabels as $value => $label)
                     <option value="{{ $value }}">{{ $label }}</option>
                     @endforeach
                 </select>
-                <button type="button" class="btn-secondary min-h-[40px]" @click="payQ=''; payFrom=''; payTo=''; payType=''">Filtreyi temizle</button>
+            </div>
+            <div class="px-4 py-2 border-b border-neutral-100 dark:border-slate-700 flex justify-end">
+                <button type="button" class="btn-secondary min-h-[36px] text-sm" @click="q=''; from=''; to=''; kind=''; payType=''">Filtreyi temizle</button>
             </div>
             <div class="overflow-x-auto">
                 <table class="min-w-full">
-                    <thead><tr class="border-b border-neutral-100 dark:border-slate-700"><th class="table-th">Tarih</th><th class="table-th text-right">Tutar</th><th class="table-th">Tip</th><th class="table-th">Kaynak</th><th class="table-th">Açıklama</th><th class="table-th text-right w-40">İşlem</th></tr></thead>
+                    <thead>
+                        <tr class="border-b border-neutral-100 dark:border-slate-700">
+                            <th class="table-th">Tarih</th>
+                            <th class="table-th">Tür</th>
+                            <th class="table-th">Tip / No</th>
+                            <th class="table-th">Kaynak</th>
+                            <th class="table-th">Açıklama</th>
+                            <th class="table-th text-right">Tutar</th>
+                            <th class="table-th text-right w-44">İşlem</th>
+                        </tr>
+                    </thead>
                     <tbody>
-                        <template x-for="row in filteredPayments" :key="row.id">
+                        <template x-for="row in filteredMovements" :key="row.id">
                             <tr class="border-b border-slate-50 dark:border-slate-700/50 hover:bg-slate-50/50 dark:hover:bg-slate-700/30 transition-colors">
-                                <td class="table-td" x-text="row.dateLabel"></td>
-                                <td class="table-td text-right font-medium text-emerald-600 dark:text-emerald-400" x-text="money(row.amount)"></td>
-                                <td class="table-td" x-text="row.typeLabel"></td>
-                                <td class="table-td" x-html="row.sourceHtml"></td>
+                                <td class="table-td whitespace-nowrap" x-text="row.dateLabel"></td>
+                                <td class="table-td">
+                                    <span
+                                        class="inline-flex px-2 py-0.5 text-xs font-medium rounded-full"
+                                        :class="row.kind === 'purchase' ? 'bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'"
+                                        x-text="row.kindLabel"
+                                    ></span>
+                                </td>
+                                <td class="table-td text-sm" x-text="row.typeLabel"></td>
+                                <td class="table-td" x-html="row.sourceHtml || '—'"></td>
                                 <td class="table-td text-sm text-neutral-600 dark:text-slate-300" x-text="row.desc || '—'"></td>
+                                <td
+                                    class="table-td text-right font-medium tabular-nums"
+                                    :class="row.signedAmount < 0 ? 'text-red-600' : (row.signedAmount > 0 ? 'text-emerald-600' : 'text-neutral-500')"
+                                    x-text="money(row.signedAmount)"
+                                ></td>
                                 <td class="table-td text-right whitespace-nowrap">
                                     <a :href="row.showUrl" class="text-sm text-emerald-600 hover:underline mr-2">Görüntüle</a>
-                                    <a :href="row.editUrl" class="text-sm text-neutral-600 dark:text-slate-300 hover:underline">Düzenle</a>
+                                    <a :href="row.editUrl" class="text-sm text-neutral-600 dark:text-slate-300 hover:underline mr-2">Düzenle</a>
+                                    <a x-show="row.printUrl" :href="row.printUrl" class="text-sm text-neutral-600 dark:text-slate-300 hover:underline" target="_blank">Yazdır</a>
                                 </td>
                             </tr>
                         </template>
-                        <tr x-show="payments.length === 0"><td colspan="6" class="table-td text-center text-neutral-500 dark:text-slate-400 py-8">Henüz ödeme yok.</td></tr>
-                        <tr x-show="payments.length > 0 && filteredPayments.length === 0"><td colspan="6" class="table-td text-center text-neutral-500 dark:text-slate-400 py-8">Filtreye uyan ödeme yok.</td></tr>
+                        <tr x-show="movements.length === 0">
+                            <td colspan="7" class="table-td text-center text-neutral-500 dark:text-slate-400 py-8">Henüz hareket yok. «Mal Alındı» veya «Tedarikçi Ödeme Yap» ile kayıt ekleyin.</td>
+                        </tr>
+                        <tr x-show="movements.length > 0 && filteredMovements.length === 0">
+                            <td colspan="7" class="table-td text-center text-neutral-500 dark:text-slate-400 py-8">Filtreye uyan hareket yok.</td>
+                        </tr>
                     </tbody>
                 </table>
             </div>

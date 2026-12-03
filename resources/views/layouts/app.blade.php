@@ -76,6 +76,15 @@
         .table-th { padding: 0.875rem 1.25rem; text-align: left; font-size: 0.6875rem; font-weight: 600; color: #a3a3a3; text-transform: uppercase; letter-spacing: .08em; }
         .table-td { padding: 1rem 1.25rem; font-size: 0.9375rem; color: #525252; }
         .table-td strong, .table-td .font-medium.text-neutral-900 { color: #171717; }
+        /* Tailwind renk sınıfları .table-td varsayılan rengini ezebilsin */
+        .table-td.text-red-600, .table-td .text-red-600 { color: #dc2626 !important; }
+        .table-td.text-red-400, .table-td .text-red-400 { color: #f87171 !important; }
+        .table-td.text-rose-600, .table-td .text-rose-600 { color: #e11d48 !important; }
+        .table-td.text-rose-400, .table-td .text-rose-400 { color: #fb7185 !important; }
+        .table-td.text-emerald-600, .table-td .text-emerald-600 { color: #059669 !important; }
+        .table-td.text-emerald-400, .table-td .text-emerald-400 { color: #34d399 !important; }
+        .table-td.text-green-600, .table-td .text-green-600 { color: #16a34a !important; }
+        .table-td.text-neutral-500, .table-td .text-neutral-500 { color: #737373 !important; }
         .btn-primary { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.625rem 1.125rem; background: #171717; color: #fff; font-weight: 500; font-size: 0.9375rem; border-radius: 0.625rem; transition: background .15s; }
         .btn-primary:hover { background: #262626; }
         .btn-secondary { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.625rem 1.125rem; background: #fff; color: #525252; font-weight: 500; font-size: 0.9375rem; border-radius: 0.625rem; border: 1px solid #e5e5e5; transition: background .15s, border-color .15s; }
@@ -129,6 +138,13 @@
         .dark .table-th { color: #737373; }
         .dark .table-td { color: #d4d4d4; }
         .dark .table-td .font-medium.text-neutral-900, .dark .table-td strong { color: #f5f5f5; }
+        .dark .table-td.text-red-600, .dark .table-td .text-red-600,
+        .dark .table-td.text-red-400, .dark .table-td .text-red-400 { color: #f87171 !important; }
+        .dark .table-td.text-rose-600, .dark .table-td .text-rose-600,
+        .dark .table-td.text-rose-400, .dark .table-td .text-rose-400 { color: #fb7185 !important; }
+        .dark .table-td.text-emerald-600, .dark .table-td .text-emerald-600,
+        .dark .table-td.text-emerald-400, .dark .table-td .text-emerald-400 { color: #34d399 !important; }
+        .dark .table-td.text-green-600, .dark .table-td .text-green-600 { color: #4ade80 !important; }
         .dark .form-label { color: #a3a3a3; }
         .dark .form-input, .dark .form-select, .dark .form-textarea { background: #262626; border-color: #404040; color: #f5f5f5; }
         .dark .form-input:hover, .dark .form-select:hover, .dark .form-textarea:hover { background: #404040; }
