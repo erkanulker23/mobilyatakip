@@ -105,7 +105,16 @@
             'keywords' => 'tedarikçi rapor sipariş alım ödeme verilen',
         ],
     ];
-    $reports = collect($reports)->reject(fn ($r) => ! empty($r['hidden']))->values();
+    $reports = collect($reports)
+        ->reject(fn ($r) => ! empty($r['hidden']))
+        ->map(function (array $r) {
+            $r['stat'] = $r['stat'] ?? '—';
+            $r['statHint'] = $r['statHint'] ?? '';
+            $r['keywords'] = $r['keywords'] ?? '';
+
+            return $r;
+        })
+        ->values();
     $categories = [
         'operasyon' => ['label' => 'Operasyon', 'desc' => 'Teslimat ve termin takibi'],
         'satis' => ['label' => 'Satış', 'desc' => 'Ciro ve sipariş analizi'],
@@ -221,8 +230,8 @@
                 <p class="text-sm text-neutral-500 dark:text-slate-400 mt-1 flex-1 leading-relaxed">{{ $report['desc'] }}</p>
                 <div class="mt-4 pt-3 border-t border-neutral-100 dark:border-slate-700 flex items-end justify-between gap-2">
                     <div>
-                        <p class="text-sm font-semibold text-neutral-900 dark:text-white tabular-nums">{{ $report['stat'] ?? '—' }}</p>
-                        <p class="text-xs text-neutral-400 mt-0.5">{{ $report['statHint'] ?? '' }}</p>
+                        <p class="text-sm font-semibold text-neutral-900 dark:text-white tabular-nums">{{ data_get($report, 'stat', '—') }}</p>
+                        <p class="text-xs text-neutral-400 mt-0.5">{{ data_get($report, 'statHint', '') }}</p>
                     </div>
                 </div>
             </a>
