@@ -100,6 +100,7 @@
             'route' => 'reports.supplier-reports',
             'icon' => 'building',
             'tone' => 'amber',
+            'stat' => 'Alım + ödeme',
             'statHint' => 'Sipariş alım + ödeme dökümü',
             'keywords' => 'tedarikçi rapor sipariş alım ödeme verilen',
         ],
@@ -220,8 +221,8 @@
                 <p class="text-sm text-neutral-500 dark:text-slate-400 mt-1 flex-1 leading-relaxed">{{ $report['desc'] }}</p>
                 <div class="mt-4 pt-3 border-t border-neutral-100 dark:border-slate-700 flex items-end justify-between gap-2">
                     <div>
-                        <p class="text-sm font-semibold text-neutral-900 dark:text-white tabular-nums">{{ $report['stat'] }}</p>
-                        <p class="text-xs text-neutral-400 mt-0.5">{{ $report['statHint'] }}</p>
+                        <p class="text-sm font-semibold text-neutral-900 dark:text-white tabular-nums">{{ $report['stat'] ?? '—' }}</p>
+                        <p class="text-xs text-neutral-400 mt-0.5">{{ $report['statHint'] ?? '' }}</p>
                     </div>
                 </div>
             </a>
