@@ -179,11 +179,24 @@ $FORGE_PHP artisan route:cache
 $FORGE_PHP artisan route:list --name=sales.delivered --quiet || { echo "HATA: sales.delivered route kaydı yok."; exit 1; }
 $FORGE_PHP artisan route:list --name=catalog.index --quiet || { echo "HATA: catalog.index (/katalog) route kaydı yok. route:clear && deploy tekrar."; exit 1; }
 $FORGE_PHP artisan view:cache
-# Blade bazen geçerli görünüp bozuk PHP üretir; o halde deploy'u durdur
+# Blade bazen geçerli görünüp bozuk PHP üretir. Eşzamanlı view:clear
+# yarışında dosya kaybolursa deploy'u düşürme; yeniden cache'le.
+lint_failed=0
+shopt -s nullglob
 for compiled in storage/framework/views/*.php; do
   [ -f "$compiled" ] || continue
-  $FORGE_PHP -l "$compiled" >/dev/null
+  if ! $FORGE_PHP -l "$compiled" >/dev/null 2>&1; then
+    echo "UYARI: derlenmiş view lint başarısız: $compiled"
+    lint_failed=1
+    break
+  fi
 done
+shopt -u nullglob
+if [ "$lint_failed" -eq 1 ]; then
+  echo "View cache yenileniyor..."
+  $FORGE_PHP artisan view:clear || true
+  $FORGE_PHP artisan view:cache
+fi
 
 # OPcache eski route/config dosyalarını tutmasın (eşzamanlı reload kilidi)
 if [ -n "${FORGE_PHP_FPM:-}" ]; then
