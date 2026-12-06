@@ -99,12 +99,14 @@
                     <td class="table-td">{{ $a->note ?: '—' }}</td>
                     <td class="table-td text-right font-medium">{{ number_format($a->amount, 0, ',', '.') }} ₺</td>
                     <td class="table-td text-right whitespace-nowrap">
-                        <a href="{{ route('personnel-advances.edit', $a) }}" class="text-sm text-neutral-600 dark:text-slate-300 hover:underline mr-3">Düzenle</a>
-                        <form method="POST" action="{{ route('personnel-advances.destroy', $a) }}" class="inline" onsubmit="return confirm('Bu avans silinsin mi?')">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="text-red-600 text-sm hover:underline">Sil</button>
-                        </form>
+                        <div class="inline-flex items-center gap-3 justify-end">
+                            <a href="{{ route('personnel-advances.edit', $a) }}" class="text-sm font-medium text-neutral-900 dark:text-white hover:underline">Düzenle</a>
+                            <form method="POST" action="{{ route('personnel-advances.destroy', $a) }}" class="inline" onsubmit="return confirm('Bu avans silinsin mi?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="text-red-600 text-sm hover:underline">Sil</button>
+                            </form>
+                        </div>
                     </td>
                 </tr>
                 @empty
