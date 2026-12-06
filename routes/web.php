@@ -280,6 +280,8 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('expenses', \App\Http\Controllers\ExpenseController::class);
     Route::get('/personel-avans', [\App\Http\Controllers\PersonnelAdvanceController::class, 'create'])->name('personnel-advances.create');
     Route::post('/personel-avans', [\App\Http\Controllers\PersonnelAdvanceController::class, 'store'])->name('personnel-advances.store');
+    Route::get('/personel-avans/{personnelAdvance}/duzenle', [\App\Http\Controllers\PersonnelAdvanceController::class, 'edit'])->name('personnel-advances.edit');
+    Route::put('/personel-avans/{personnelAdvance}', [\App\Http\Controllers\PersonnelAdvanceController::class, 'update'])->name('personnel-advances.update');
     Route::delete('/personel-avans/{personnelAdvance}', [\App\Http\Controllers\PersonnelAdvanceController::class, 'destroy'])->name('personnel-advances.destroy');
     Route::get('/raporlar', [\App\Http\Controllers\ReportsController::class, 'index'])->name('reports.index');
     Route::get('/raporlar/termin-yaklasan', [\App\Http\Controllers\ReportsController::class, 'upcomingDue'])->name('reports.upcoming-due');
@@ -305,6 +307,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/raporlar/tedarikci-cari/{supplier}/yazdir', [\App\Http\Controllers\ReportsController::class, 'supplierLedgerDetailPrint'])->name('reports.supplier-ledger-detail.print');
     Route::get('/raporlar/tedarikci', [\App\Http\Controllers\ReportsController::class, 'supplierReports'])->name('reports.supplier-reports');
     Route::get('/raporlar/tedarikci/yazdir', [\App\Http\Controllers\ReportsController::class, 'supplierReportsPrint'])->name('reports.supplier-reports.print');
+    Route::get('/raporlar/personel', [\App\Http\Controllers\ReportsController::class, 'personnelReport'])->name('reports.personnel');
+    Route::get('/raporlar/personel/yazdir', [\App\Http\Controllers\ReportsController::class, 'personnelReportPrint'])->name('reports.personnel.print');
 
     Route::get('/profil', [\App\Http\Controllers\ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profil', [\App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');

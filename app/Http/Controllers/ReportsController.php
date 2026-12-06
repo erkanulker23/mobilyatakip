@@ -10,6 +10,8 @@ use App\Models\Kasa;
 use App\Models\KasaHareket;
 use App\Models\Personnel;
 use App\Models\PersonnelAdvance;
+use App\Support\PersonnelCategory;
+use App\Support\PersonnelSalesStats;
 use App\Models\Purchase;
 use App\Models\PurchaseItem;
 use App\Models\Sale;
@@ -432,6 +434,20 @@ class ReportsController extends Controller
     {
         return view('reports.print.supplier-reports', array_merge(
             $this->supplierReportsData($request),
+            ['print' => true],
+        ));
+    }
+
+    /** Personel Raporu: avans, satış, prim + önceki ay avansı */
+    public function personnelReport(Request $request)
+    {
+        return view('reports.personnel', $this->personnelReportData($request));
+    }
+
+    public function personnelReportPrint(Request $request): View
+    {
+        return view('reports.print.personnel', array_merge(
+            $this->personnelReportData($request),
             ['print' => true],
         ));
     }
@@ -1185,6 +1201,112 @@ class ReportsController extends Controller
         $suppliers = Supplier::orderBy('name')->get(['id', 'name']);
 
         return compact('from', 'to', 'year', 'purchases', 'payments', 'suppliers', 'supplierId');
+    }
+
+    /** @return array<string, mixed> */
+    private function personnelReportData(Request $request): array
+    {
+        ['from' => $from, 'to' => $to, 'year' => $year] = ReportFilters::range($request);
+        $fromDate = $from->toDateString();
+        $toDate = $to->toDateString();
+        $personnelId = $request->input('personnelId');
+        $category = $request->input('category');
+
+        $prevMonthStart = $from->copy()->subMonthNoOverflow()->startOfMonth();
+        $prevMonthEnd = $prevMonthStart->copy()->endOfMonth();
+        $prevMonthLabel = $prevMonthStart->copy()->locale('tr')->isoFormat('MMMM YYYY');
+
+        $personnelQuery = Personnel::with(['branch'])
+            ->orderBy('name');
+        if ($personnelId) {
+            $personnelQuery->whereKey($personnelId);
+        }
+        if ($category) {
+            $personnelQuery->where('category', $category);
+        }
+
+        $people = $personnelQuery->get();
+        $ids = $people->pluck('id')->all();
+
+        $advancesPeriod = collect();
+        $advancesPrev = collect();
+        if (Schema::hasTable('personnel_advances') && $ids !== []) {
+            $advancesPeriod = PersonnelAdvance::with(['personnel', 'kasa'])
+                ->whereIn('personnelId', $ids)
+                ->whereDate('advanceDate', '>=', $fromDate)
+                ->whereDate('advanceDate', '<=', $toDate)
+                ->orderByDesc('advanceDate')
+                ->orderByDesc('createdAt')
+                ->get();
+            $advancesPrev = PersonnelAdvance::query()
+                ->whereIn('personnelId', $ids)
+                ->whereDate('advanceDate', '>=', $prevMonthStart->toDateString())
+                ->whereDate('advanceDate', '<=', $prevMonthEnd->toDateString())
+                ->get();
+        }
+
+        $periodAdvancesByPersonnel = $advancesPeriod->groupBy('personnelId');
+        $prevAdvancesByPersonnel = $advancesPrev->groupBy('personnelId');
+
+        $salesAgg = collect();
+        if ($ids !== []) {
+            $salesAgg = Sale::query()
+                ->where('isCancelled', false)
+                ->whereIn('personnelId', $ids)
+                ->whereBetween('saleDate', [$fromDate, $toDate])
+                ->selectRaw('personnelId, COUNT(*) as salesCount, COALESCE(SUM(grandTotal), 0) as salesTotal')
+                ->groupBy('personnelId')
+                ->get()
+                ->keyBy('personnelId');
+        }
+
+        $rows = $people->map(function (Personnel $person) use (
+            $from,
+            $to,
+            $salesAgg,
+            $periodAdvancesByPersonnel,
+            $prevAdvancesByPersonnel
+        ) {
+            $agg = $salesAgg->get($person->id);
+            $salesCount = (int) ($agg->salesCount ?? 0);
+            $salesTotal = (float) ($agg->salesTotal ?? 0);
+            $commission = PersonnelSalesStats::commissionFromTurnover($salesTotal, $person->commissionRate);
+            $collected = PersonnelSalesStats::collectedInPeriod($person, $from, $to);
+            $periodAdvances = $periodAdvancesByPersonnel->get($person->id, collect());
+            $prevAdvances = $prevAdvancesByPersonnel->get($person->id, collect());
+
+            return (object) [
+                'personnel' => $person,
+                'categoryLabel' => PersonnelCategory::label($person->category),
+                'statusLabel' => $person->employmentStatusLabel(),
+                'salesCount' => $salesCount,
+                'salesTotal' => $salesTotal,
+                'commission' => $commission,
+                'collected' => $collected,
+                'advancePeriod' => (float) $periodAdvances->sum('amount'),
+                'advancePeriodCount' => $periodAdvances->count(),
+                'advancePrevMonth' => (float) $prevAdvances->sum('amount'),
+                'advancePrevMonthCount' => $prevAdvances->count(),
+            ];
+        })->values();
+
+        $personnelOptions = Personnel::orderBy('name')->get(['id', 'name']);
+        $categoryOptions = PersonnelCategory::options();
+
+        return compact(
+            'from',
+            'to',
+            'year',
+            'rows',
+            'advancesPeriod',
+            'personnelId',
+            'category',
+            'personnelOptions',
+            'categoryOptions',
+            'prevMonthLabel',
+            'prevMonthStart',
+            'prevMonthEnd',
+        );
     }
 
     private function supplierLedgerDetailData(Supplier $supplier, Request $request): array

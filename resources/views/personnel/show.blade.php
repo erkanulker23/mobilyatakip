@@ -68,7 +68,7 @@
         <p class="text-sm text-red-600 mt-2">Avans tablosu henüz oluşmadı. Sunucuda veritabanı güncellemesi çalışmalı.</p>
         @endif
         </div>
-        <a href="{{ route('personnel-advances.create') }}" class="btn-primary">Avans ekle</a>
+        <a href="{{ route('personnel-advances.create', ['personnelId' => $personnel->id]) }}" class="btn-primary">Avans ekle</a>
     </div>
     <div class="px-5 sm:px-6 py-4 grid sm:grid-cols-2 gap-4 border-b border-neutral-100 dark:border-slate-700">
         <div>
@@ -98,11 +98,12 @@
                     <td class="table-td">{{ $a->kasa?->name ?? '—' }}</td>
                     <td class="table-td">{{ $a->note ?: '—' }}</td>
                     <td class="table-td text-right font-medium">{{ number_format($a->amount, 0, ',', '.') }} ₺</td>
-                    <td class="table-td text-right">
-                        <form method="POST" action="{{ route('personnel-advances.destroy', $a) }}" onsubmit="return confirm('Bu avans silinsin mi?')">
+                    <td class="table-td text-right whitespace-nowrap">
+                        <a href="{{ route('personnel-advances.edit', $a) }}" class="text-sm text-neutral-600 dark:text-slate-300 hover:underline mr-3">Düzenle</a>
+                        <form method="POST" action="{{ route('personnel-advances.destroy', $a) }}" class="inline" onsubmit="return confirm('Bu avans silinsin mi?')">
                             @csrf
                             @method('DELETE')
-                            <button type="submit" class="text-red-600 text-sm">Sil</button>
+                            <button type="submit" class="text-red-600 text-sm hover:underline">Sil</button>
                         </form>
                     </td>
                 </tr>

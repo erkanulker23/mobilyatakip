@@ -14,7 +14,7 @@
         <select name="personnelId" class="form-select" required>
             <option value="">Seçin</option>
             @foreach($personnel as $p)
-            <option value="{{ $p->id }}" {{ old('personnelId') == $p->id ? 'selected' : '' }}>{{ $p->name }}</option>
+            <option value="{{ $p->id }}" {{ (string) old('personnelId', $personnelId ?? '') === (string) $p->id ? 'selected' : '' }}>{{ $p->name }}</option>
             @endforeach
         </select>
     </div>

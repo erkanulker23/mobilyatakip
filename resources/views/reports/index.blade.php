@@ -104,6 +104,17 @@
             'statHint' => 'Sipariş alım + ödeme dökümü',
             'keywords' => 'tedarikçi rapor sipariş alım ödeme verilen',
         ],
+        [
+            'category' => 'operasyon',
+            'title' => 'Personel Raporu',
+            'desc' => 'Avans, önceki ay avansı, satış, tahsilat ve prim özeti.',
+            'route' => 'reports.personnel',
+            'icon' => 'users',
+            'tone' => 'violet',
+            'stat' => 'Avans + prim',
+            'statHint' => 'Personel performans ve avans',
+            'keywords' => 'personel avans prim satış tahsilat önceki ay',
+        ],
     ];
     $reports = collect($reports)
         ->reject(fn ($r) => ! empty($r['hidden']))
