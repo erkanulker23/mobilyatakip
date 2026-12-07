@@ -56,8 +56,7 @@
     })->values();
 @endphp
 @php
-    $canDeletePurchase = !$purchase->isCancelled
-        && (float) ($purchase->paidAmount ?? 0) <= 0
+    $canDeletePurchase = (float) ($purchase->paidAmount ?? 0) <= 0
         && !\App\Models\SupplierPayment::where('purchaseId', $purchase->id)->exists();
     $purchaseItemsJson = $purchase->items->map(fn ($i) => [
         'productId' => $i->productId,

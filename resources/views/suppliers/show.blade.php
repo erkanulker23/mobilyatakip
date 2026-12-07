@@ -49,7 +49,14 @@
 @php
     $ptLabels = \App\Support\PaymentType::labels();
     $movementRows = collect();
+    $purchaseIdsWithPayments = $supplier->payments
+        ->pluck('purchaseId')
+        ->filter()
+        ->unique()
+        ->all();
     foreach ($supplier->purchases->where('isCancelled', false) as $p) {
+        $canDeletePurchase = (float) ($p->paidAmount ?? 0) <= 0
+            && ! in_array($p->id, $purchaseIdsWithPayments, true);
         $movementRows->push([
             'id' => 'p-'.$p->id,
             'kind' => 'purchase',
@@ -64,6 +71,8 @@
             'showUrl' => route('purchases.show', $p),
             'editUrl' => route('purchases.edit', $p),
             'printUrl' => route('purchases.print', $p),
+            'deleteUrl' => $canDeletePurchase ? route('purchases.destroy', $p) : '',
+            'deleteConfirm' => 'Bu sipariş alımını silmek istediğinize emin misiniz?',
             'sourceHtml' => '',
         ]);
     }
@@ -82,6 +91,8 @@
             'showUrl' => route('supplier-payments.show', $pm),
             'editUrl' => route('supplier-payments.edit', $pm),
             'printUrl' => '',
+            'deleteUrl' => route('supplier-payments.destroy', $pm),
+            'deleteConfirm' => 'Bu ödemeyi silmek istediğinize emin misiniz? Kasa hareketi geri alınır.',
             'sourceHtml' => view('partials.supplier-payment-source', ['payment' => $pm, 'hideDescription' => true])->render(),
         ]);
     }
@@ -279,8 +290,19 @@
                                 ></td>
                                 <td class="table-td text-right whitespace-nowrap">
                                     <a :href="row.showUrl" class="text-sm text-emerald-600 hover:underline mr-2">Görüntüle</a>
-                                    <a :href="row.editUrl" class="text-sm text-neutral-600 dark:text-slate-300 hover:underline mr-2">Düzenle</a>
-                                    <a x-show="row.printUrl" :href="row.printUrl" class="text-sm text-neutral-600 dark:text-slate-300 hover:underline" target="_blank">Yazdır</a>
+                                    <a :href="row.editUrl" class="text-sm font-medium text-neutral-900 dark:text-white hover:underline mr-2">Düzenle</a>
+                                    <a x-show="row.printUrl" :href="row.printUrl" class="text-sm text-neutral-600 dark:text-slate-300 hover:underline mr-2" target="_blank">Yazdır</a>
+                                    <form
+                                        x-show="row.deleteUrl"
+                                        method="POST"
+                                        :action="row.deleteUrl"
+                                        class="inline"
+                                        @submit="if (!confirm(row.deleteConfirm || 'Bu kaydı silmek istediğinize emin misiniz?')) $event.preventDefault()"
+                                    >
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="text-sm text-red-600 hover:underline">Sil</button>
+                                    </form>
                                 </td>
                             </tr>
                         </template>

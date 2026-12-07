@@ -333,10 +333,11 @@ class PurchaseController extends Controller
 
     public function destroy(Purchase $purchase)
     {
+        $supplierId = $purchase->supplierId;
         $paidAmount = (float) ($purchase->paidAmount ?? 0);
         $hasPayments = \App\Models\SupplierPayment::where('purchaseId', $purchase->id)->exists();
         if ($paidAmount > 0 || $hasPayments) {
-            return redirect()->back()->with('error', 'Ödeme yapılmış alış silinemez. Önce ödemeleri iptal edin veya alışı iptal edin.');
+            return redirect()->back()->with('error', 'Ödeme yapılmış alış silinemez. Önce bağlı ödemeleri silin.');
         }
         DB::transaction(function () use ($purchase) {
             if (!$purchase->isCancelled && $purchase->warehouseId) {
@@ -359,6 +360,11 @@ class PurchaseController extends Controller
             $purchase->delete();
         });
         $this->auditService->logDelete('purchase', $purchase->id, ['purchaseNumber' => $purchase->purchaseNumber]);
+
+        if ($supplierId) {
+            return redirect()->route('suppliers.show', $supplierId)->with('success', 'Sipariş alımı silindi.');
+        }
+
         return redirect()->route('purchases.index')->with('success', 'Alış silindi.');
     }
 

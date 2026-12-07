@@ -39,9 +39,14 @@
                 @if($purchase->efaturaSentAt) ({{ $purchase->efaturaSentAt->format('d.m.Y H:i') }})@endif
             </span>
             @endif
+            @php
+                $canDeletePurchase = (float) ($purchase->paidAmount ?? 0) <= 0
+                    && !\App\Models\SupplierPayment::where('purchaseId', $purchase->id)->exists();
+            @endphp
             @include('partials.action-buttons', [
                 'edit' => route('purchases.edit', $purchase),
                 'print' => route('purchases.print', $purchase),
+                'destroy' => $canDeletePurchase ? route('purchases.destroy', $purchase) : null,
             ])
         </div>
     </div>
