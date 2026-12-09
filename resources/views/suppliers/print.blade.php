@@ -44,7 +44,18 @@
                         'payment' => $pm,
                     ]);
                 }
-                $movements = $movements->sortByDesc('sort')->values();
+                $running = 0.0;
+                $movements = $movements
+                    ->sortBy('sort')
+                    ->values()
+                    ->map(function ($row) use (&$running) {
+                        $running += (float) $row->signedAmount;
+                        $row->runningBalance = $running;
+
+                        return $row;
+                    })
+                    ->sortByDesc('sort')
+                    ->values();
             @endphp
             <div class="print-meta-grid print-section-lg">
                 <div class="print-card">
@@ -88,10 +99,24 @@
                             <th class="text-left">Kaynak</th>
                             <th class="text-left">Açıklama</th>
                             <th class="text-right">Tutar</th>
+                            <th class="text-right">Kalan</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse($movements as $row)
+                        @php
+                            $rb = (float) ($row->runningBalance ?? 0);
+                            if ($rb < -0.005) {
+                                $rbLabel = 'Borç ' . number_format(abs($rb), 0, ',', '.') . ' ₺';
+                                $rbClass = 'text-red-600';
+                            } elseif ($rb > 0.005) {
+                                $rbLabel = 'Alacak ' . number_format(abs($rb), 0, ',', '.') . ' ₺';
+                                $rbClass = 'text-green-600';
+                            } else {
+                                $rbLabel = 'Dengede';
+                                $rbClass = '';
+                            }
+                        @endphp
                         <tr>
                             <td class="print-muted">{{ $row->date?->format('d.m.Y') ?? '—' }}</td>
                             <td>{{ $row->kindLabel }}</td>
@@ -107,9 +132,10 @@
                             <td class="text-right font-medium {{ $row->signedAmount < 0 ? 'text-red-600' : ($row->signedAmount > 0 ? 'text-green-600' : '') }}">
                                 {{ number_format($row->signedAmount, 0, ',', '.') }} ₺
                             </td>
+                            <td class="text-right font-medium {{ $rbClass }}">{{ $rbLabel }}</td>
                         </tr>
                         @empty
-                        <tr><td colspan="6" class="text-center print-muted py-4">Hareket kaydı yok.</td></tr>
+                        <tr><td colspan="7" class="text-center print-muted py-4">Hareket kaydı yok.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -117,7 +143,7 @@
 
             @include('partials.print-document-footer', [
                 'documentRef' => 'Tedarikçi Ekstre · ' . $supplier->name,
-                'footerNote' => 'Sipariş alımları (−) ve ödemeler (+) tek listede, tarihe göre sıralıdır.',
+                'footerNote' => 'Sipariş alımları (−) borç artırır, ödemeler (+) borç düşürür. Kalan: o satırdan sonraki bakiye.',
             ])
         </div>
     </div>

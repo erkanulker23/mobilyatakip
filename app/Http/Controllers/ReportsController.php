@@ -1317,56 +1317,91 @@ class ReportsController extends Controller
 
         $rows = collect();
         foreach ($supplier->purchases()->where('isCancelled', false)->orderBy('purchaseDate')->orderBy('createdAt')->get() as $p) {
+            $note = trim($p->displayDescription());
+            $aciklama = 'Sipariş alımı ' . ($p->purchaseNumber ?: '');
+            if ($note !== '') {
+                $aciklama .= ' — ' . $note;
+            }
             $rows->push((object) [
                 'date' => $p->purchaseDate,
+                'sort' => ($p->purchaseDate?->format('Y-m-d') ?? '0000-00-00').'|'.($p->createdAt?->format('Y-m-d H:i:s') ?? ''),
                 'type' => 'alis',
                 'ref' => $p->purchaseNumber,
                 'refId' => $p->id,
                 'refRoute' => 'purchases.show',
-                'aciklama' => 'Alış ' . $p->purchaseNumber,
+                'aciklama' => trim($aciklama),
                 'borc' => (float) $p->grandTotal,
                 'alacak' => 0,
             ]);
         }
         foreach ($supplier->payments()->orderBy('paymentDate')->orderBy('createdAt')->get() as $pm) {
+            $note = trim($pm->displayDescription());
             $aciklama = 'Ödeme';
             if ($pm->purchase) {
-                $aciklama .= ' - ' . $pm->purchase->purchaseNumber;
+                $aciklama .= ' — ' . $pm->purchase->purchaseNumber;
             }
-            if ($pm->reference) {
-                $aciklama .= ' (' . $pm->reference . ')';
+            if ($note !== '') {
+                $aciklama .= ' — ' . $note;
             }
             $rows->push((object) [
                 'date' => $pm->paymentDate,
+                'sort' => ($pm->paymentDate?->format('Y-m-d') ?? '0000-00-00').'|'.($pm->createdAt?->format('Y-m-d H:i:s') ?? ''),
                 'type' => 'odeme',
                 'ref' => null,
-                'refId' => null,
-                'refRoute' => null,
+                'refId' => $pm->id,
+                'refRoute' => 'supplier-payments.show',
                 'aciklama' => $aciklama,
                 'borc' => 0,
                 'alacak' => (float) $pm->amount,
             ]);
         }
 
-        $rows = $rows->sortBy('date')->values();
-        $openingBalance = 0;
+        $rows = $rows->sortBy('sort')->values();
+        $running = 0.0;
+        $openingBalance = 0.0;
+        $openingCaptured = false;
         $filteredRows = collect();
         foreach ($rows as $r) {
-            // Alacak − borç: eksi = tedarikçiye borç
-            $delta = $r->alacak - $r->borc;
-            if ($from && $r->date->lt($from)) {
-                $openingBalance += $delta;
+            // Alacak − borç: eksi = tedarikçiye borç, artı = fazla ödeme / alacak
+            $delta = (float) $r->alacak - (float) $r->borc;
+            if ($from && $r->date && $r->date->lt($from)) {
+                $running += $delta;
                 continue;
             }
-            if ($to && $r->date->gt($to)) {
+            if ($to && $r->date && $r->date->gt($to)) {
                 continue;
             }
-            $openingBalance += $delta;
-            $r->bakiye = $openingBalance;
+            if (! $openingCaptured) {
+                $openingBalance = $running;
+                $openingCaptured = true;
+            }
+            $r->oncekiBakiye = $running;
+            $running += $delta;
+            $r->bakiye = $running;
             $filteredRows->push($r);
         }
+        if (! $openingCaptured) {
+            $openingBalance = $running;
+        }
 
-        return compact('supplier', 'filteredRows', 'from', 'to', 'openingBalance');
+        $totalPurchases = (float) $supplier->purchases->where('isCancelled', false)->sum('grandTotal');
+        $totalPayments = (float) $supplier->payments->sum('amount');
+        $closingBalance = $totalPayments - $totalPurchases;
+        $periodDebt = (float) $filteredRows->sum('borc');
+        $periodCredit = (float) $filteredRows->sum('alacak');
+
+        return compact(
+            'supplier',
+            'filteredRows',
+            'from',
+            'to',
+            'openingBalance',
+            'closingBalance',
+            'totalPurchases',
+            'totalPayments',
+            'periodDebt',
+            'periodCredit',
+        );
     }
 
     /** @return array<string, mixed> */

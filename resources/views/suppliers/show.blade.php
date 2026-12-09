@@ -96,7 +96,19 @@
             'sourceHtml' => view('partials.supplier-payment-source', ['payment' => $pm, 'hideDescription' => true])->render(),
         ]);
     }
-    $movementRows = $movementRows->sortByDesc('sort')->values();
+    // Kronolojik çalışan bakiye: negatif = tedarikçiye borç, pozitif = alacak
+    $running = 0.0;
+    $movementRows = $movementRows
+        ->sortBy('sort')
+        ->values()
+        ->map(function (array $row) use (&$running) {
+            $running += (float) $row['signedAmount'];
+            $row['runningBalance'] = $running;
+
+            return $row;
+        })
+        ->sortByDesc('sort')
+        ->values();
 @endphp
 <div
     x-data="{
@@ -121,6 +133,14 @@
         },
         money(n) {
             return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(n || 0) + ' ₺';
+        },
+        balanceLabel(n) {
+            const v = Number(n) || 0;
+            const abs = Math.abs(v);
+            const formatted = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(abs) + ' ₺';
+            if (v < -0.005) return 'Borç ' + formatted;
+            if (v > 0.005) return 'Alacak ' + formatted;
+            return 'Dengede';
         }
     }"
 >
@@ -159,6 +179,7 @@
             <div>
                 <p class="text-xs font-medium text-neutral-500 dark:text-slate-400 uppercase tracking-wider">Toplam Alış</p>
                 <p class="text-xl font-semibold text-slate-900 dark:text-white mt-1 tracking-tight">{{ number_format($totalPurchases ?? 0, 0, ',', '.') }} ₺</p>
+                <p class="text-xs text-neutral-500 dark:text-slate-400 mt-1">Sipariş alımları (borç)</p>
             </div>
             <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-700">
                 <svg class="w-6 h-6 text-slate-600 dark:text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
@@ -170,6 +191,7 @@
             <div>
                 <p class="text-xs font-medium text-neutral-500 dark:text-slate-400 uppercase tracking-wider">Toplam Ödenen</p>
                 <p class="text-xl font-semibold text-emerald-600 dark:text-emerald-400 mt-1 tracking-tight">{{ number_format($totalPayments ?? 0, 0, ',', '.') }} ₺</p>
+                <p class="text-xs text-neutral-500 dark:text-slate-400 mt-1">Yapılan ödemeler</p>
             </div>
             <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/30">
                 <svg class="w-6 h-6 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
@@ -187,6 +209,7 @@
                     {{ number_format($balanceAbs, 0, ',', '.') }} ₺
                 </p>
                 <p class="text-xs text-neutral-500 dark:text-slate-400 mt-1 leading-relaxed">{{ $balanceStatus['hint'] }}</p>
+                <p class="text-xs text-neutral-400 dark:text-slate-500 mt-1 tabular-nums">{{ number_format($totalPurchases ?? 0, 0, ',', '.') }} − {{ number_format($totalPayments ?? 0, 0, ',', '.') }} = {{ number_format($balanceAbs, 0, ',', '.') }}</p>
             </div>
             <div class="p-3 rounded-xl shrink-0 {{ $balanceStatus['iconBg'] }}">
                 <svg class="w-6 h-6 {{ $balanceStatus['iconClass'] }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75m15.75 0h.75.75v-.75c0-.414-.336-.75-.75-.75h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"></path></svg>
@@ -234,7 +257,10 @@
         </div>
         <div class="card overflow-hidden">
             <div class="card-header flex flex-wrap items-center justify-between gap-2">
-                <span>Hareketler · Sipariş alımları & ödemeler</span>
+                <div>
+                    <span>Hareketler · Sipariş alımları & ödemeler</span>
+                    <p class="text-xs font-normal text-neutral-500 dark:text-slate-400 mt-0.5">Alış (−) borç yazar, ödeme (+) düşer. <span class="font-medium">Kalan</span> sütunu o tarihteki bakiyeyi gösterir.</p>
+                </div>
                 <span class="text-xs font-normal text-neutral-500 dark:text-slate-400" x-text="filteredMovements.length + ' / ' + movements.length + ' kayıt'"></span>
             </div>
             <div class="px-4 py-3 border-b border-neutral-100 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
@@ -266,6 +292,7 @@
                             <th class="table-th">Kaynak</th>
                             <th class="table-th">Açıklama</th>
                             <th class="table-th text-right">Tutar</th>
+                            <th class="table-th text-right" title="Bu hareketten sonra kalan bakiye">Kalan</th>
                             <th class="table-th text-right w-44">İşlem</th>
                         </tr>
                     </thead>
@@ -288,6 +315,11 @@
                                     :class="row.signedAmount < 0 ? 'text-red-600' : (row.signedAmount > 0 ? 'text-emerald-600' : 'text-neutral-500')"
                                     x-text="money(row.signedAmount)"
                                 ></td>
+                                <td
+                                    class="table-td text-right text-sm font-medium tabular-nums whitespace-nowrap"
+                                    :class="row.runningBalance < -0.005 ? 'text-red-600' : (row.runningBalance > 0.005 ? 'text-emerald-600' : 'text-neutral-500')"
+                                    x-text="balanceLabel(row.runningBalance)"
+                                ></td>
                                 <td class="table-td text-right whitespace-nowrap">
                                     <a :href="row.showUrl" class="text-sm text-emerald-600 hover:underline mr-2">Görüntüle</a>
                                     <a :href="row.editUrl" class="text-sm font-medium text-neutral-900 dark:text-white hover:underline mr-2">Düzenle</a>
@@ -307,10 +339,10 @@
                             </tr>
                         </template>
                         <tr x-show="movements.length === 0">
-                            <td colspan="7" class="table-td text-center text-neutral-500 dark:text-slate-400 py-8">Henüz hareket yok. «Sipariş Alındı» veya «Tedarikçi Ödeme Yap» ile kayıt ekleyin.</td>
+                            <td colspan="8" class="table-td text-center text-neutral-500 dark:text-slate-400 py-8">Henüz hareket yok. «Sipariş Alındı» veya «Tedarikçi Ödeme Yap» ile kayıt ekleyin.</td>
                         </tr>
                         <tr x-show="movements.length > 0 && filteredMovements.length === 0">
-                            <td colspan="7" class="table-td text-center text-neutral-500 dark:text-slate-400 py-8">Filtreye uyan hareket yok.</td>
+                            <td colspan="8" class="table-td text-center text-neutral-500 dark:text-slate-400 py-8">Filtreye uyan hareket yok.</td>
                         </tr>
                     </tbody>
                 </table>
