@@ -60,6 +60,16 @@ class AuditChangeDescriber
             'amount' => 'tutar',
             'description' => 'açıklama',
         ],
+        'supplier_payment' => [
+            'amount' => 'ödeme tutarı',
+            'paymentType' => 'ödeme tipi',
+            'kasaId' => 'kasa',
+            'paymentDate' => 'ödeme tarihi',
+            'purchaseId' => 'bağlı alış',
+            'saleIds' => 'bağlı satışlar',
+            'reference' => 'referans',
+            'notes' => 'not',
+        ],
     ];
 
     /** @param  array<string, mixed>|null  $old
@@ -112,6 +122,10 @@ class AuditChangeDescriber
 
     private static function valuesEqual(mixed $old, mixed $new): bool
     {
+        if (is_array($old) || is_array($new)) {
+            return self::normalizeComparable($old) === self::normalizeComparable($new);
+        }
+
         if (is_numeric($old) && is_numeric($new)) {
             return abs((float) $old - (float) $new) < 0.005;
         }
@@ -120,7 +134,7 @@ class AuditChangeDescriber
             return (bool) $old === (bool) $new;
         }
 
-        return (string) ($old ?? '') === (string) ($new ?? '');
+        return self::stringifyScalar($old) === self::stringifyScalar($new);
     }
 
     private static function phraseChange(string $entity, string $key, string $label, mixed $old, mixed $new): string
@@ -129,8 +143,8 @@ class AuditChangeDescriber
             return $new ? 'sipariş kalemleri güncellendi' : '';
         }
 
-        $oldEmpty = $old === null || $old === '' || $old === false;
-        $newEmpty = $new === null || $new === '' || $new === false;
+        $oldEmpty = self::isEmptyValue($old);
+        $newEmpty = self::isEmptyValue($new);
 
         if ($oldEmpty && ! $newEmpty) {
             return "{$label} eklendi" . self::valueSuffix($entity, $key, $new);
@@ -150,6 +164,43 @@ class AuditChangeDescriber
         return "{$label} güncellendi";
     }
 
+    private static function isEmptyValue(mixed $value): bool
+    {
+        if ($value === null || $value === '' || $value === false) {
+            return true;
+        }
+
+        return is_array($value) && $value === [];
+    }
+
+    private static function normalizeComparable(mixed $value): string
+    {
+        if (is_array($value)) {
+            $normalized = array_map(
+                static fn ($item) => is_scalar($item) || $item === null ? (string) ($item ?? '') : json_encode($item, JSON_UNESCAPED_UNICODE),
+                array_values($value)
+            );
+            sort($normalized);
+
+            return implode(',', $normalized);
+        }
+
+        return self::stringifyScalar($value);
+    }
+
+    private static function stringifyScalar(mixed $value): string
+    {
+        if (is_array($value)) {
+            return self::normalizeComparable($value);
+        }
+
+        if (is_bool($value)) {
+            return $value ? '1' : '0';
+        }
+
+        return (string) ($value ?? '');
+    }
+
     private static function valueSuffix(string $entity, string $key, mixed $value): string
     {
         $formatted = self::formatValue($entity, $key, $value);
@@ -161,6 +212,28 @@ class AuditChangeDescriber
     {
         if ($value === null || $value === '') {
             return '';
+        }
+
+        if (is_array($value)) {
+            if ($key === 'saleIds') {
+                $ids = array_values(array_filter($value, static fn ($id) => is_scalar($id) && (string) $id !== ''));
+                if ($ids === []) {
+                    return '';
+                }
+                $numbers = Sale::whereIn('id', $ids)->pluck('saleNumber')->filter()->values()->all();
+
+                return $numbers !== [] ? implode(', ', $numbers) : (count($ids) . ' satış');
+            }
+
+            $parts = [];
+            foreach ($value as $item) {
+                if (is_scalar($item) || $item === null) {
+                    $parts[] = (string) ($item ?? '');
+                }
+            }
+            $parts = array_values(array_filter($parts, static fn ($part) => $part !== ''));
+
+            return $parts !== [] ? implode(', ', $parts) : '';
         }
 
         if (is_bool($value)) {
