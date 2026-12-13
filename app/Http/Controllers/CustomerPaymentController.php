@@ -150,6 +150,7 @@ class CustomerPaymentController extends Controller
             'redirectToSale' => 'nullable|exists:sales,id',
         ]);
         $validated['paymentType'] = $validated['paymentType'] ?? 'nakit';
+        $validated['saleId'] = $validated['saleId'] ?? null;
         $redirectToSale = $validated['redirectToSale'] ?? null;
         unset($validated['redirectToSale']);
 
@@ -229,7 +230,7 @@ class CustomerPaymentController extends Controller
             $kasaId = $validated['kasaId'] ?? null;
             if ($kasaRequired && $kasaId) {
                 $customer = Customer::find($validated['customerId']);
-                $sale = $validated['saleId'] ? Sale::find($validated['saleId']) : null;
+                $sale = ! empty($validated['saleId']) ? Sale::find($validated['saleId']) : null;
                 $paymentTypeLabel = PaymentType::label($validated['paymentType'] ?? null);
                 if ($paymentTypeLabel === '—') {
                     $paymentTypeLabel = '';
@@ -328,6 +329,7 @@ class CustomerPaymentController extends Controller
             'notes' => 'nullable|string',
         ]);
         $validated['paymentType'] = $validated['paymentType'] ?? 'nakit';
+        $validated['saleId'] = $validated['saleId'] ?? null;
 
         $isSupplierPay = $validated['paymentType'] === 'tedarikciye_ode';
         $wasSupplierPay = $customerPayment->paymentType === 'tedarikciye_ode';
