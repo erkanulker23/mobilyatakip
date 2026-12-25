@@ -8,13 +8,22 @@
     <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
             <nav class="flex items-center gap-2 text-sm text-neutral-500 dark:text-slate-400 mb-1" aria-label="Breadcrumb">
-                <a href="{{ route('suppliers.show', $supplierPayment->supplier) }}" class="hover:text-emerald-600 dark:hover:text-emerald-400">Tedarikçi</a>
+                @if($supplierPayment->supplier)
+                    <a href="{{ route('suppliers.show', $supplierPayment->supplier) }}" class="hover:text-emerald-600 dark:hover:text-emerald-400">{{ $supplierPayment->supplier->name }}</a>
+                @else
+                    <a href="{{ route('suppliers.index') }}" class="hover:text-emerald-600 dark:hover:text-emerald-400">Tedarikçi</a>
+                @endif
                 <span>/</span>
                 <span class="text-neutral-700 dark:text-slate-300 font-medium">Ödeme · {{ number_format($supplierPayment->amount ?? 0, 0, ',', '.') }} ₺</span>
             </nav>
             <h1 class="page-title">Tedarikçi Ödemesi</h1>
             <p class="page-desc">
-                {{ $supplierPayment->supplier?->name ?? 'Tedarikçi' }} · {{ number_format($supplierPayment->amount ?? 0, 0, ',', '.') }} ₺ · {{ $supplierPayment->paymentDate?->format('d.m.Y') }}
+                @if($supplierPayment->supplier)
+                    <a href="{{ route('suppliers.show', $supplierPayment->supplier) }}" class="text-emerald-600 dark:text-emerald-400 hover:underline font-medium">{{ $supplierPayment->supplier->name }}</a>
+                @else
+                    Tedarikçi
+                @endif
+                · {{ number_format($supplierPayment->amount ?? 0, 0, ',', '.') }} ₺ · {{ $supplierPayment->paymentDate?->format('d.m.Y') }}
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-3">

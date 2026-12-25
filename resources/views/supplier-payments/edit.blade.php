@@ -7,14 +7,25 @@
 @section('content')
 <div class="mb-6">
     <div class="flex items-center gap-2 text-neutral-500 text-sm mb-1">
-        <a href="{{ route('suppliers.show', $supplierPayment->supplier) }}" class="hover:text-emerald-600 dark:hover:text-emerald-400">Tedarikçi</a>
+        @if($supplierPayment->supplier)
+            <a href="{{ route('suppliers.show', $supplierPayment->supplier) }}" class="hover:text-emerald-600 dark:hover:text-emerald-400">{{ $supplierPayment->supplier->name }}</a>
+        @else
+            <a href="{{ route('suppliers.index') }}" class="hover:text-emerald-600 dark:hover:text-emerald-400">Tedarikçi</a>
+        @endif
         <span>/</span>
         <a href="{{ route('supplier-payments.show', $supplierPayment) }}" class="hover:text-emerald-600 dark:hover:text-emerald-400">Ödeme</a>
         <span>/</span>
         <span class="text-neutral-700 dark:text-slate-300">Düzenle</span>
     </div>
     <h1 class="page-title">Tedarikçi Ödemesi Düzenle</h1>
-    <p class="page-desc">{{ $supplierPayment->supplier?->name ?? 'Tedarikçi' }} · {{ number_format($supplierPayment->amount ?? 0, 0, ',', '.') }} ₺</p>
+    <p class="page-desc">
+        @if($supplierPayment->supplier)
+            <a href="{{ route('suppliers.show', $supplierPayment->supplier) }}" class="text-emerald-600 dark:text-emerald-400 hover:underline font-medium">{{ $supplierPayment->supplier->name }}</a>
+        @else
+            Tedarikçi
+        @endif
+        · {{ number_format($supplierPayment->amount ?? 0, 0, ',', '.') }} ₺
+    </p>
 </div>
 
 @if(session('error'))
@@ -26,7 +37,11 @@
         @method('PUT')
         <div>
             <label class="form-label">Tedarikçi</label>
-            <p class="font-medium text-neutral-900 dark:text-white">{{ $supplierPayment->supplier?->name ?? '—' }}</p>
+            @if($supplierPayment->supplier)
+                <a href="{{ route('suppliers.show', $supplierPayment->supplier) }}" class="font-medium text-emerald-600 dark:text-emerald-400 hover:underline">{{ $supplierPayment->supplier->name }}</a>
+            @else
+                <p class="font-medium text-neutral-900 dark:text-white">—</p>
+            @endif
         </div>
         @if($openPurchases->isNotEmpty())
         <div>
